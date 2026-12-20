@@ -1,0 +1,20 @@
+# the real workbook never enters the repo
+datasets/raw/*
+!datasets/raw/.gitkeep
+
+.env
+*.joblib
+*.pkl
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+mlruns/
+mlflow.db
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.DS_Store

@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+pycodestyle==2.14.0
+pyflakes==3.4.0
