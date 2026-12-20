@@ -1,0 +1,286 @@
+{
+  "column_count": 21,
+  "columns": {
+    "(Non)Facility": {
+      "distinct": 2,
+      "dtype": "str",
+      "examples": [
+        "F",
+        "NF"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "billing facility type, known at submission",
+      "role": "usable"
+    },
+    "Adjustments": {
+      "distinct": 3891,
+      "dtype": "float64",
+      "examples": [
+        "0.0",
+        "-53.97678393352753",
+        "0.7204589419851513"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "post-adjudication adjustment amount",
+      "role": "leakage"
+    },
+    "CARC": {
+      "distinct": 57,
+      "dtype": "str",
+      "examples": [
+        "Non-covered charge(s). At least one Remark Code must be provided.",
+        "Charges are covered under a capitation agreement/managed care plan.",
+        "This provider was not certified/eligible to be paid for this procedure/service on this date of service. Usage: Refer to the 835 Healthcare Policy Identification Segment (loop 2110 Service Payment Information REF), if present."
+      ],
+      "null_pct": 98.3,
+      "nulls": 130495,
+      "reason": "claim adjustment reason code, issued after adjudication",
+      "role": "leakage"
+    },
+    "CPT Desc": {
+      "distinct": 907,
+      "dtype": "str",
+      "examples": [
+        "Scr mammo bi incl cad",
+        "Syst bp >/= 140 mm hg",
+        "Diast bp 80-89 mm hg"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "AMA-licensed description text; cannot be redistributed",
+      "role": "excluded"
+    },
+    "CPT Modifier": {
+      "distinct": 2,
+      "dtype": "object",
+      "examples": [
+        "26",
+        "TC"
+      ],
+      "null_pct": 73.86,
+      "nulls": 98061,
+      "reason": "modifier, known at submission",
+      "role": "usable"
+    },
+    "Charges": {
+      "distinct": 630,
+      "dtype": "float64",
+      "examples": [
+        "0.0",
+        "92.21874457409936",
+        "102.78547572321492"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "zero on every denied row, so it separates the label trivially",
+      "role": "excluded"
+    },
+    "Cpt Code": {
+      "distinct": 983,
+      "dtype": "str",
+      "examples": [
+        "77067",
+        "3077F",
+        "3079F"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "procedure code, known at submission",
+      "role": "usable"
+    },
+    "Denial Amount": {
+      "distinct": 588,
+      "dtype": "float64",
+      "examples": [
+        "0.0",
+        "237.2711448937765",
+        "6.820344650792765"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "the denial itself; using it would leak the label",
+      "role": "leakage"
+    },
+    "Denial Category": {
+      "distinct": 16,
+      "dtype": "str",
+      "examples": [
+        " ",
+        "Benefit Coverage",
+        "Reimbursement Adj."
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "the label being classified",
+      "role": "target"
+    },
+    "Denial Count": {
+      "distinct": 7,
+      "dtype": "int64",
+      "examples": [
+        "0",
+        "1",
+        "2"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "derived from the denial, so it leaks the label",
+      "role": "leakage"
+    },
+    "Location Name": {
+      "distinct": 9,
+      "dtype": "str",
+      "examples": [
+        "Northridge Medical Center",
+        "Yellowstone Hospital",
+        "Greatlakes Medical Center"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "service location; the closest thing to a provider dimension",
+      "role": "usable"
+    },
+    "Medicare POS Desc": {
+      "distinct": 9,
+      "dtype": "str",
+      "examples": [
+        "On Campus-Outpatient Hospital",
+        "Office",
+        "Off Campus-Outpatient Hospital"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "text duplicate of Medicare POS Number",
+      "role": "excluded"
+    },
+    "Medicare POS Number": {
+      "distinct": 9,
+      "dtype": "int64",
+      "examples": [
+        "22",
+        "11",
+        "19"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "place of service, known at submission",
+      "role": "usable"
+    },
+    "Net Ar": {
+      "distinct": 7889,
+      "dtype": "float64",
+      "examples": [
+        "-38.184323925213015",
+        "-53.97678393352753",
+        "0.7204589419851513"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "post-adjudication accounts-receivable balance",
+      "role": "leakage"
+    },
+    "Patient Number": {
+      "distinct": 9497,
+      "dtype": "int64",
+      "examples": [
+        "80894",
+        "77051",
+        "29968"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "patient identifier; dropped at ingest and never persisted",
+      "role": "identifier"
+    },
+    "Payer Name": {
+      "distinct": 3,
+      "dtype": "str",
+      "examples": [
+        "Medicare",
+        "Medicaid",
+        "Commercial"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "known before adjudication; the main business dimension",
+      "role": "usable"
+    },
+    "Payments": {
+      "distinct": 4493,
+      "dtype": "float64",
+      "examples": [
+        "-38.184323925213015",
+        "0.0",
+        "-72.44935120602682"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "post-adjudication payment amount",
+      "role": "leakage"
+    },
+    "RARC": {
+      "distinct": 91,
+      "dtype": "str",
+      "examples": [
+        "Only one initial visit is covered per specialty per medical group.",
+        "Per legislation governing this program, payment constitutes payment in full.",
+        "If you do not agree with what we approved for these services, you may appeal our decision. To make sure that we are fair to you, we require another individual that did not process your initial claim to conduct the appeal."
+      ],
+      "null_pct": 98.6,
+      "nulls": 130895,
+      "reason": "remittance advice code, issued after adjudication",
+      "role": "leakage"
+    },
+    "State": {
+      "distinct": 1,
+      "dtype": "str",
+      "examples": [
+        "Utah"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "one distinct value in the whole file, so it carries no signal",
+      "role": "excluded"
+    },
+    "Transaction": {
+      "distinct": 995,
+      "dtype": "str",
+      "examples": [
+        "payment insurance",
+        "contractual/differential w/o",
+        "withholding  w/o"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "ledger event recorded after adjudication",
+      "role": "leakage"
+    },
+    "Units": {
+      "distinct": 29,
+      "dtype": "int64",
+      "examples": [
+        "0",
+        "1",
+        "3"
+      ],
+      "null_pct": 0.0,
+      "nulls": 0,
+      "reason": "service units, known at submission",
+      "role": "usable"
+    }
+  },
+  "rows": 132758,
+  "sheet": "Flat Data",
+  "source": "Denials-RevCycleReady.xlsx",
+  "usable": [
+    "(Non)Facility",
+    "CPT Modifier",
+    "Cpt Code",
+    "Location Name",
+    "Medicare POS Number",
+    "Payer Name",
+    "Units"
+  ]
+}
