@@ -45,6 +45,15 @@ If a model lands outside this range, the difference is reported rather than expl
 | CPT Modifier | Patient Number | identifier; used only to group the split |
 | Units | CPT Desc, State, Medicare POS Desc | licensed text, constant, duplicate |
 
+## Which model is approved, and why
+
+Forest and XGBoost tie on mean macro-F1 at 0.285. **XGBoost is approved**, for a measured
+reason rather than a preference: `shap.TreeExplainer` fails its additivity check on the
+RandomForest in this shap/sklearn combination, so the forest's explanations cannot be
+verified as exact. XGBoost explains 200 rows in 0.3 seconds with additivity holding.
+
+An unexplainable model is not approvable in a project whose fourth module is explainability.
+
 ## How it is evaluated
 
 - **Grouped cross-validation** on the hashed patient id, so no patient appears in both

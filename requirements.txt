@@ -4,3 +4,4 @@ pydantic-settings==2.16.4
 streamlit==1.68.0
 scikit-learn==1.10.0
 xgboost==3.4.1
+shap==0.54.1
