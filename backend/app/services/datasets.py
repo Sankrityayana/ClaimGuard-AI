@@ -62,4 +62,5 @@ def analyse_upload(filename, content, sheet="Flat Data"):
         },
         "summary": summary,
         "eda": breakdown,
+        "frame": frame,
     }
