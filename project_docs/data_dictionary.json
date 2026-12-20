@@ -104,15 +104,15 @@
       "role": "leakage"
     },
     "Denial Category": {
-      "distinct": 16,
+      "distinct": 15,
       "dtype": "str",
       "examples": [
-        " ",
         "Benefit Coverage",
-        "Reimbursement Adj."
+        "Reimbursement Adj.",
+        "Physician Enrollment"
       ],
-      "null_pct": 0.0,
-      "nulls": 0,
+      "null_pct": 98.3,
+      "nulls": 130495,
       "reason": "the label being classified",
       "role": "target"
     },

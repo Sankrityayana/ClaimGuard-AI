@@ -26,7 +26,13 @@ def load_sheet(path, sheet):
     return pd.read_excel(path, sheet_name=sheet)
 
 
+def normalise(series):
+    # The workbook stores blanks as a single space, which isna() does not count.
+    return series.map(lambda v: None if isinstance(v, str) and not v.strip() else v)
+
+
 def profile_column(series):
+    series = normalise(series)
     total = len(series)
     nulls = int(series.isna().sum())
     return {

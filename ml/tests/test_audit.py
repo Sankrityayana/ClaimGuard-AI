@@ -190,3 +190,16 @@ def test_profile_handles_an_empty_series():
 
     assert profile["null_pct"] == 0.0
     assert profile["distinct"] == 0
+
+
+def test_a_whitespace_cell_is_profiled_as_missing(tmp_path):
+    # isna() does not see a space, so the profile must normalise before counting.
+    path = write_fixture(tmp_path / "book.xlsx", rows=4)
+    frame = pd.read_excel(path, sheet_name="Flat Data")
+    frame["Units"] = [" ", " ", " ", " "]
+    frame.to_excel(path, sheet_name="Flat Data", index=False)
+
+    dictionary = build_dictionary(path, "Flat Data")
+
+    assert dictionary["columns"]["Units"]["null_pct"] == 100.0
+    assert dictionary["columns"]["Units"]["distinct"] == 0

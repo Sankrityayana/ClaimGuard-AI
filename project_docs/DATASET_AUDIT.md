@@ -43,7 +43,7 @@ audit measures the facts; the roles decide what may be used.
 | Cpt Code | 0.0 | 983 | |
 | CPT Modifier | 73.9 | 2 | mostly absent |
 | Units | 0.0 | 29 | |
-| Denial Category | 0.0 | 16 | 2,263 rows labelled, 130,495 blank |
+| Denial Category | **98.3** | 15 | 2,263 rows labelled, 130,495 blank — stored as a single space, not NaN |
 | Patient Number | 0.0 | 9,497 | identifier, dropped |
 | RARC | 98.6 | 91 | present only on denied rows |
 | CARC | 98.3 | 57 | present only on denied rows |
@@ -64,8 +64,12 @@ True           18,896          0
 A binary model on this label would learn an accounting convention and score near-perfectly.
 That is why pre-submission denial prediction is not built.
 
-**2. Denial Category is blank on 98.3% of rows** — 2,263 labelled across 16 categories, the
-largest holding 693. Classification is therefore possible but exploratory.
+**2. Denial Category is blank on 98.3% of rows** — 2,263 labelled across 15 distinct values,
+the largest holding 693. Classification is therefore possible but exploratory.
+
+**3. The blanks are a single space, not `NaN`.** `isna()` reports zero missing labels, so any
+filter written on `notna()` silently keeps all 132,758 rows. `ml/data/audit.normalise` treats a
+whitespace-only cell as missing, and both the dictionary and the ingest path use it.
 
 ## What the audit enforces
 
