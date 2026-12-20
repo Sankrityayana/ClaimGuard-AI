@@ -2,9 +2,9 @@ from ml.data.audit import load_sheet, normalise
 from ml.data.dictionary import ROLES, target_column, usable_columns
 from ml.data.validate import validate
 
-# Columns kept for analytics: the denial itself is the measure, so the amount and the
-# count are needed there even though they are leakage for modelling.
-ANALYTICS_EXTRA = ("Denial Amount", "Denial Count")
+# Columns kept for analytics: the denial itself is the measure, so the amount, the count
+# and the label are needed there even though two of them are leakage for modelling.
+ANALYTICS_EXTRA = ("Denial Amount", "Denial Count", "Denial Category")
 
 
 def ingest(path, sheet="Flat Data"):

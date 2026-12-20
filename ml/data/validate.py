@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+import pandas as pd
+
 from ml.data.audit import normalise
 from ml.data.dictionary import ROLES
 
@@ -51,7 +53,8 @@ def validate(frame):
         if pct > MAX_NULL_PCT:
             high_null.append((name, pct))
 
-    duplicates = int(frame.duplicated().sum())
+    # Row hashing allocates far less than duplicated() over 21 mixed columns.
+    duplicates = int(pd.util.hash_pandas_object(frame, index=False).duplicated().sum())
 
     return Report(
         rows=int(len(frame)),
