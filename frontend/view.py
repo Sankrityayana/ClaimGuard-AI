@@ -23,3 +23,42 @@ def format_summary(summary):
         ),
         "payers": rows,
     }
+
+
+def format_eda(eda):
+    # Same rule as the summary: a count without its denominator is not a fact.
+    def pct(share):
+        return "no data" if share is None else f"{share * 100:.1f}%"
+
+    return {
+        "categories": [
+            {"category": r["category"], "denials": r["denials"], "share": pct(r["share"])}
+            for r in eda["categories"]
+        ],
+        "payers": [
+            {
+                "payer": r["value"],
+                "rows": r["rows"],
+                "denied": r["denied"],
+                "rate": pct(r["rate"]),
+            }
+            for r in eda["payers"]
+        ],
+        "locations": [
+            {
+                "location": r["value"],
+                "rows": r["rows"],
+                "denied": r["denied"],
+                "rate": pct(r["rate"]),
+            }
+            for r in eda["locations"]
+        ],
+        "bands": [
+            {"band": r["band"], "denials": r["denials"], "share": pct(r["share"])}
+            for r in eda["bands"]
+        ],
+        "associations": [
+            {"column": r["column"], "cramers_v": f"{r['cramers_v']:.3f}"}
+            for r in eda["associations"]
+        ],
+    }

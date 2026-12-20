@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ml.analytics import eda
 from ml.analytics.summary import build_summary
 from ml.data.dictionary import ROLES
 from ml.data.ingest import analytics_frame
@@ -38,7 +39,16 @@ def analyse_upload(filename, content, sheet="Flat Data"):
     except ValidationError as exc:
         raise UploadError(str(exc)) from exc
 
-    summary = build_summary(analytics_frame(frame))
+    analytics = analytics_frame(frame)
+    summary = build_summary(analytics)
+    breakdown = {
+        "categories": eda.category_counts(analytics),
+        "payers": eda.payer_breakdown(analytics),
+        "locations": eda.location_breakdown(analytics),
+        "pos": eda.pos_breakdown(analytics),
+        "bands": eda.amount_bands(analytics),
+        "associations": eda.associations(analytics),
+    }
     return {
         "report": {
             "rows": report.rows,
@@ -51,4 +61,5 @@ def analyse_upload(filename, content, sheet="Flat Data"):
             ),
         },
         "summary": summary,
+        "eda": breakdown,
     }

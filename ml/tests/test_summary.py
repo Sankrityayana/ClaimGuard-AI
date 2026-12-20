@@ -1,6 +1,6 @@
 import pandas as pd
 
-from frontend.view import format_summary
+from frontend.view import format_eda, format_summary
 from ml.analytics.summary import _rate, build_summary
 from ml.data.dictionary import target_column
 
@@ -100,3 +100,28 @@ def test_the_rate_helper_refuses_to_divide_by_zero():
     # The early return covers an empty frame; this covers the helper itself.
     assert _rate(0, 0) is None
     assert _rate(3, 4) == 0.75
+
+
+def test_format_eda_says_no_data_when_a_share_is_none():
+    empty = {"categories": [], "payers": [], "locations": [], "bands": [], "associations": []}
+    view = format_eda(empty)
+
+    assert view["categories"] == []
+    assert view["bands"] == []
+
+
+def test_format_eda_renders_none_as_no_data():
+    eda = {
+        "categories": [{"category": "Bundled", "denials": 0, "share": None}],
+        "payers": [{"value": "Medicare", "rows": 0, "denied": 0, "rate": None}],
+        "locations": [{"value": "Site 1", "rows": 0, "denied": 0, "rate": None}],
+        "bands": [{"band": "1-50", "denials": 0, "share": None}],
+        "associations": [],
+    }
+
+    view = format_eda(eda)
+
+    assert view["categories"][0]["share"] == "no data"
+    assert view["payers"][0]["rate"] == "no data"
+    assert view["locations"][0]["rate"] == "no data"
+    assert view["bands"][0]["share"] == "no data"

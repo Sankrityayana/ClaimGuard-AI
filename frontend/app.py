@@ -6,7 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.app.services.datasets import UploadError, analyse_upload  # noqa: E402
-from frontend.view import format_summary  # noqa: E402
+from frontend.view import format_eda, format_summary  # noqa: E402
 
 st.set_page_config(page_title="ClaimGuard AI", layout="wide")
 st.title("ClaimGuard AI")
@@ -32,7 +32,20 @@ if uploaded is not None:
             st.warning(f"Columns above 20% null: {nulls}")
 
         view = format_summary(result["summary"])
-        st.subheader("Denials")
-        st.metric("Denial rate", view["headline"])
-        st.caption(view["by_amount"])
-        st.table(view["payers"])
+        eda = format_eda(result["eda"])
+
+        denials, breakdown = st.tabs(["Denials", "Breakdown"])
+        with denials:
+            st.metric("Denial rate", view["headline"])
+            st.caption(view["by_amount"])
+            st.table(view["payers"])
+        with breakdown:
+            st.write("Denial categories")
+            st.table(eda["categories"])
+            st.write("Denial rate by location")
+            st.table(eda["locations"])
+            st.write("Denied amount bands")
+            st.table(eda["bands"])
+            st.write("Association with the category (Cramer's V)")
+            st.caption("Association, not cause. Values above 0.3 are worth a look.")
+            st.table(eda["associations"])
