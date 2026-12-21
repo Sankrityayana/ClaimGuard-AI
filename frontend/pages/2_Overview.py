@@ -1,0 +1,36 @@
+import streamlit as st
+
+from frontend.ui import client, dataset_picker, denial_rate, show_error
+from frontend.view import format_summary
+
+st.header("Denial overview")
+
+dataset_id = dataset_picker()
+if dataset_id is not None:
+    try:
+        summary = client().overview(dataset_id)
+    except Exception as error:
+        show_error(error)
+    else:
+        left, middle, right = st.columns(3)
+        left.metric("Rows", f"{summary['rows']:,}")
+        middle.metric("Denied (count)", f"{summary['denied']:,}", denial_rate(summary["rate"]))
+        right.metric(
+            "Denied (amount)",
+            f"{summary['denied_with_amount']:,}",
+            denial_rate(summary["rate_by_amount"]),
+        )
+
+        st.caption(
+            "Two definitions, both shown: a line counts as denied when its denial count is "
+            "above zero, and again when its denial amount is above zero. They disagree by a "
+            "small margin, so neither is presented as the only truth."
+        )
+
+        if summary.get("by_payer"):
+            # by_payer is {payer: {rows, denied, rate}}, not {payer: count}: formatting it
+            # here would be a second copy of a rule that already lives in view.format_summary.
+            st.subheader("By payer")
+            formatted = format_summary(summary)
+            st.table(sorted(formatted["payers"], key=lambda row: -row["denied"]))
+            st.caption(formatted["by_amount"])

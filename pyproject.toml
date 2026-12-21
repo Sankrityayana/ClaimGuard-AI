@@ -1,4 +1,4 @@
 [tool.pytest.ini_options]
 pythonpath = ["backend", ".", "scripts"]
-testpaths = ["backend/tests", "ml/tests"]
+testpaths = ["backend/tests", "ml/tests", "frontend/tests"]
 addopts = "-q"

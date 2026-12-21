@@ -1,0 +1,127 @@
+import pytest
+import requests
+
+from frontend.api_client import ApiClient, ApiError
+
+BASE = "http://localhost:8000"
+
+
+class FakeResponse:
+    def __init__(self, status=200, payload=None, text="", content_type="application/json"):
+        self.status_code = status
+        self._payload = payload if payload is not None else {}
+        self.text = text
+        self.headers = {"content-type": content_type}
+
+    def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
+        return self._payload
+
+
+@pytest.fixture
+def captured(monkeypatch):
+    calls = []
+
+    def fake_request(method, url, **kwargs):
+        calls.append({"method": method, "url": url, **kwargs})
+        return FakeResponse(payload={"ok": True})
+
+    monkeypatch.setattr(requests, "request", fake_request)
+    return calls
+
+
+def test_the_token_is_sent_on_post(captured):
+    ApiClient(BASE, "secret-token").upload_dataset("book.xlsx", b"x")
+
+    assert captured[0]["headers"]["Authorization"] == "Bearer secret-token"
+
+
+def test_the_token_is_not_sent_on_get(captured):
+    # A token in a GET ends up in access logs and browser history.
+    ApiClient(BASE, "secret-token").list_datasets()
+
+    assert "Authorization" not in captured[0]["headers"]
+
+
+def test_a_get_returns_the_parsed_body(captured):
+    assert ApiClient(BASE, "t").list_datasets() == {"ok": True}
+
+
+def test_an_error_body_becomes_a_typed_error(monkeypatch):
+    monkeypatch.setattr(
+        requests,
+        "request",
+        lambda *a, **k: FakeResponse(
+            status=409,
+            payload={
+                "error": {
+                    "code": "duplicate_upload",
+                    "message": "already here",
+                    "field": None,
+                }
+            },
+        ),
+    )
+
+    with pytest.raises(ApiError) as caught:
+        ApiClient(BASE, "t").upload_dataset("b.xlsx", b"x")
+
+    assert caught.value.status == 409
+    assert caught.value.code == "duplicate_upload"
+    assert caught.value.message == "already here"
+
+
+def test_an_error_without_a_body_still_raises(monkeypatch):
+    monkeypatch.setattr(
+        requests,
+        "request",
+        lambda *a, **k: FakeResponse(status=500, payload=ValueError("no json")),
+    )
+
+    with pytest.raises(ApiError) as caught:
+        ApiClient(BASE, "t").health()
+
+    assert caught.value.code == "http_error"
+    assert "500" in caught.value.message
+
+
+def test_a_timeout_becomes_an_api_error(monkeypatch):
+    def slow(*_args, **_kwargs):
+        raise requests.Timeout()
+
+    monkeypatch.setattr(requests, "request", slow)
+
+    with pytest.raises(ApiError) as caught:
+        ApiClient(BASE, "t", timeout=5).health()
+
+    assert caught.value.code == "timeout"
+    assert "5s" in caught.value.message
+
+
+def test_an_unreachable_api_becomes_an_api_error(monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise requests.ConnectionError()
+
+    monkeypatch.setattr(requests, "request", broken)
+
+    with pytest.raises(ApiError) as caught:
+        ApiClient(BASE, "t").health()
+
+    assert caught.value.code == "unreachable"
+
+
+def test_a_csv_response_returns_text(monkeypatch):
+    monkeypatch.setattr(
+        requests,
+        "request",
+        lambda *a, **k: FakeResponse(text="a,b\n1,2", content_type="text/csv"),
+    )
+
+    assert ApiClient(BASE, "t")._request("GET", "/x") == "a,b\n1,2"
+
+
+def test_the_timeout_is_passed_to_every_call(captured):
+    ApiClient(BASE, "t", timeout=7).overview(1)
+
+    assert captured[0]["timeout"] == 7
