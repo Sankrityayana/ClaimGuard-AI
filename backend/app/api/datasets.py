@@ -90,6 +90,32 @@ def dataset_quality(dataset_id: int, session: Session = Depends(get_session)):
     )
 
 
+@router.get("/datasets/{dataset_id}/records")
+def dataset_records(
+    dataset_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    session: Session = Depends(get_session),
+):
+    # The UI needs real ids: asking a person to type a primary key produced three failed
+    # attempts in a row during integration.
+    rows = session.scalars(
+        select(DenialRecord)
+        .where(DenialRecord.dataset_id == dataset_id)
+        .order_by(DenialRecord.id)
+        .limit(limit)
+    )
+    return [
+        {
+            "id": row.id,
+            "payer": row.payer,
+            "cpt_code": row.cpt_code,
+            "denial_category": row.denial_category,
+            "denied_amount": row.denied_amount,
+        }
+        for row in rows
+    ]
+
+
 @router.get("/denial-records/{record_id}", response_model=DenialRecordOut)
 def denial_record(record_id: int, session: Session = Depends(get_session)):
     record = session.get(DenialRecord, record_id)

@@ -14,11 +14,19 @@ if dataset_id is not None:
     else:
         left, middle, right = st.columns(3)
         left.metric("Rows", f"{summary['rows']:,}")
-        middle.metric("Denied (count)", f"{summary['denied']:,}", denial_rate(summary["rate"]))
+        # delta_color="off": the number is a rate, not a change over time, and an arrow would
+        # contradict the line below saying this file has no dates.
+        middle.metric(
+            "Denied (count)",
+            f"{summary['denied']:,}",
+            denial_rate(summary["rate"]),
+            delta_color="off",
+        )
         right.metric(
             "Denied (amount)",
             f"{summary['denied_with_amount']:,}",
             denial_rate(summary["rate_by_amount"]),
+            delta_color="off",
         )
 
         st.caption(

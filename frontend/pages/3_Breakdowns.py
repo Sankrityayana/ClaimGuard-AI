@@ -1,6 +1,6 @@
 import streamlit as st
 
-from frontend.ui import client, dataset_picker, show_error
+from frontend.ui import client, dataset_picker, denial_rate, show_error
 
 DIMENSIONS = {
     "Payer": "payer",
@@ -23,7 +23,17 @@ if dataset_id is not None:
         if not rows:
             st.info("No denials to break down for this dimension.")
         else:
-            st.table(rows)
+            st.table(
+                [
+                    {
+                        "value": row["value"],
+                        "count": row["count"],
+                        "rate": denial_rate(row["rate"]),
+                    }
+                    for row in rows
+                ]
+            )
+            st.caption(f"rate column: {body['measure']}")
             st.caption(
                 "A breakdown is a description, not a cause. The strongest association found in "
                 "this file is weak, so a tall bar means 'look here first', not 'this is why'."

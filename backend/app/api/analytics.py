@@ -15,6 +15,15 @@ DIMENSIONS = {
     "category": "categories",
 }
 
+# Every dimension returns the same keys. "rate" means a denial rate for three of them and a
+# share of denials for category, so "measure" says which — one shape, no ambiguity.
+MEASURES = {
+    "payer": "denial rate",
+    "location": "denial rate",
+    "pos": "denial rate",
+    "category": "share of denials",
+}
+
 
 @router.get("/overview", response_model=OverviewOut)
 def overview(dataset_id: int = Query(...), session: Session = Depends(get_session)):
@@ -43,4 +52,23 @@ def denials(
             422, "invalid_dimension", f"dimension must be one of {sorted(DIMENSIONS)}", "dimension"
         )
     _, stored = stored_report(session, dataset_id)
-    return {"dimension": dimension, "items": stored["eda"][DIMENSIONS[dimension]]}
+    raw = stored["eda"][DIMENSIONS[dimension]]
+    if dimension == "category":
+        items = [
+            {
+                "value": row["category"],
+                "count": row["denials"],
+                "rate": row["share"],
+            }
+            for row in raw
+        ]
+    else:
+        items = [
+            {
+                "value": row["value"],
+                "count": row["denied"],
+                "rate": row["rate"],
+            }
+            for row in raw
+        ]
+    return {"dimension": dimension, "measure": MEASURES[dimension], "items": items}

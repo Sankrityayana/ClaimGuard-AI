@@ -73,6 +73,11 @@ class ApiClient:
     def list_datasets(self, limit=50):
         return self._request("GET", "/api/v1/datasets", params={"limit": limit})
 
+    def records(self, dataset_id, limit=200):
+        return self._request(
+            "GET", f"/api/v1/datasets/{dataset_id}/records", params={"limit": limit}
+        )
+
     def quality(self, dataset_id):
         return self._request("GET", f"/api/v1/datasets/{dataset_id}/quality")
 

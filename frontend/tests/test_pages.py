@@ -13,19 +13,22 @@ PAGES = [
 
 
 class FakeClient:
-    def __init__(self, fail_with=None):
+    def __init__(self, fail_with=None, fail_on=None):
         self.fail_with = fail_with
+        # fail_on names the one method that fails; a picker that also failed would disable
+        # the button before the code under test ever ran.
+        self.fail_on = fail_on
 
-    def _maybe_fail(self):
-        if self.fail_with is not None:
+    def _maybe_fail(self, method="all"):
+        if self.fail_with is not None and self.fail_on in (None, "all", method):
             raise self.fail_with
 
     def list_datasets(self, limit=50):
-        self._maybe_fail()
+        self._maybe_fail("list_datasets")
         return {"items": [{"id": 1, "filename": "book.xlsx", "rows": 8}], "total": 1}
 
     def overview(self, dataset_id):
-        self._maybe_fail()
+        self._maybe_fail("overview")
         return {
             "dataset_id": dataset_id,
             "rows": 132758,
@@ -40,11 +43,16 @@ class FakeClient:
         }
 
     def denials(self, dataset_id, dimension):
-        self._maybe_fail()
-        return {"dimension": dimension, "items": [{"value": "Medicare", "denials": 1400}]}
+        self._maybe_fail("denials")
+        # One shape for every dimension: value, count, rate, plus what the rate means.
+        return {
+            "dimension": dimension,
+            "measure": "share of denials" if dimension == "category" else "denial rate",
+            "items": [{"value": "Medicare", "count": 1400, "rate": 0.0198}],
+        }
 
     def upload_dataset(self, filename, content, sheet="Flat Data"):
-        self._maybe_fail()
+        self._maybe_fail("upload_dataset")
         return {"id": 1, "rows": 8, "sha256": "a" * 64}
 
 
@@ -203,12 +211,12 @@ class WorkClient(FakeClient):
     # Shapes copied from backend/app/schemas/model.py, not invented.
     calls = None
 
-    def __init__(self, fail_with=None):
-        super().__init__(fail_with)
+    def __init__(self, fail_with=None, fail_on=None):
+        super().__init__(fail_with, fail_on)
         self.calls = []
 
     def list_models(self):
-        self._maybe_fail()
+        self._maybe_fail("list_models")
         return [
             {
                 "id": 1,
@@ -221,7 +229,7 @@ class WorkClient(FakeClient):
         ]
 
     def model_metrics(self, model_id):
-        self._maybe_fail()
+        self._maybe_fail("model_metrics")
         return {
             "model_id": model_id,
             "split": "GroupKFold(5) on hashed patient",
@@ -232,7 +240,7 @@ class WorkClient(FakeClient):
         }
 
     def train_model(self, dataset_id, algorithm="xgboost", seed=7):
-        self._maybe_fail()
+        self._maybe_fail("train_model")
         return {
             "id": 2,
             "name": "denial-classifier",
@@ -243,7 +251,7 @@ class WorkClient(FakeClient):
         }
 
     def approve_model(self, model_id):
-        self._maybe_fail()
+        self._maybe_fail("approve_model")
         self.calls.append(("approve_model", model_id))
         return {
             "id": model_id,
@@ -254,8 +262,20 @@ class WorkClient(FakeClient):
             "artifact_sha256": "a" * 64,
         }
 
+    def records(self, dataset_id, limit=200):
+        self._maybe_fail("records")
+        return [
+            {
+                "id": 2264,
+                "payer": "Medicare",
+                "cpt_code": "90001",
+                "denial_category": "Bundled",
+                "denied_amount": 120.0,
+            }
+        ]
+
     def classify(self, record_id, model_version_id=None):
-        self._maybe_fail()
+        self._maybe_fail("classify")
         return {
             "id": 7,
             "model_version_id": 1,
@@ -265,7 +285,7 @@ class WorkClient(FakeClient):
         }
 
     def explanation(self, prediction_id):
-        self._maybe_fail()
+        self._maybe_fail("explanation")
         return {
             "prediction_id": prediction_id,
             "predicted_category": "Benefit Coverage",
@@ -278,7 +298,7 @@ class WorkClient(FakeClient):
         }
 
     def list_investigations(self, status=None, limit=50):
-        self._maybe_fail()
+        self._maybe_fail("list_investigations")
         self.calls.append(("list_investigations", status))
         return [
             {
@@ -292,7 +312,7 @@ class WorkClient(FakeClient):
         ]
 
     def update_investigation(self, investigation_id, status, note=None, reviewer=None):
-        self._maybe_fail()
+        self._maybe_fail("update_investigation")
         self.calls.append(("update_investigation", investigation_id, status))
         return {
             "id": investigation_id,
@@ -375,7 +395,8 @@ def test_the_queue_page_updates_a_status(monkeypatch):
 
 def test_an_unapproved_model_message_is_shown_not_raised(monkeypatch):
     fake = WorkClient(
-        fail_with=ApiError(409, "no_production_model", "no model is approved; train one first")
+        fail_with=ApiError(409, "no_production_model", "no model is approved; train one first"),
+        fail_on="classify",
     )
 
     app = run_page(WORK_PAGES[1], monkeypatch, fake)
@@ -419,3 +440,29 @@ def test_the_queue_update_is_sent_with_the_new_status(monkeypatch):
     app.button[0].click().run()
 
     assert ("update_investigation", 1, "escalated") in fake.calls
+
+
+def test_the_overview_does_not_draw_a_trend_arrow(monkeypatch):
+    # An arrow means "changed over time"; this file has no dates, so the rate must render
+    # without one. delta_color="off" is the only way to keep the number and drop the arrow.
+    app = run_page(PAGES[1], monkeypatch, FakeClient())
+
+    # Streamlit carries delta_color as proto.color: 1 is the default green, 2 is off.
+    colours = [metric.proto.color for metric in app.metric]
+
+    assert colours[1] == 2
+    assert colours[2] == 2
+
+
+def test_the_breakdown_page_formats_rates(monkeypatch):
+    app = run_page(PAGES[2], monkeypatch, FakeClient())
+
+    table = app.table[0].value
+    assert table["rate"].iloc[0].endswith("%")
+    assert table["rate"].iloc[0] == "1.98%"
+
+
+def test_the_breakdown_page_names_what_the_rate_means(monkeypatch):
+    app = run_page(PAGES[2], monkeypatch, FakeClient())
+
+    assert any("denial rate" in caption.value for caption in app.caption)

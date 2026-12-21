@@ -65,6 +65,26 @@ def model_picker(label="Model"):
     return labels[st.selectbox(label, list(labels))]
 
 
+def record_picker(dataset_id, label="Denial record"):
+    # A picker of real records, so nobody types a primary key.
+    if dataset_id is None:
+        return None
+    try:
+        rows = client().records(dataset_id)
+    except ApiError as error:
+        show_error(error)
+        return None
+    if not rows:
+        st.warning("This dataset has no stored denial records.")
+        return None
+    labels = {
+        f"#{row['id']} · {row['payer']} · {row['cpt_code']} · "
+        f"{row['denial_category'] or 'unlabelled'}": row["id"]
+        for row in rows
+    }
+    return labels[st.selectbox(label, list(labels))]
+
+
 def contribution_rows(contributions):
     # A bar chart needs a flat, signed series; the API returns {feature, contribution}.
     return [

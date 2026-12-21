@@ -1,6 +1,13 @@
 import streamlit as st
 
-from frontend.ui import client, contribution_rows, model_picker, show_error
+from frontend.ui import (
+    client,
+    contribution_rows,
+    dataset_picker,
+    model_picker,
+    record_picker,
+    show_error,
+)
 
 st.header("Classify a denial")
 
@@ -10,11 +17,12 @@ st.caption(
 )
 
 model_id = model_picker("Model version")
-record_id = st.number_input("Denial record id", min_value=1, step=1, value=1)
+dataset_id = dataset_picker()
+record_id = record_picker(dataset_id)
 
-if st.button("Classify"):
+if st.button("Classify", disabled=record_id is None):
     try:
-        prediction = client().classify(int(record_id), model_id)
+        prediction = client().classify(record_id, model_id)
         explanation = client().explanation(prediction["id"])
     except Exception as error:
         show_error(error)
@@ -29,8 +37,9 @@ if st.button("Classify"):
 
         rows = contribution_rows(explanation["contributions"])
         st.subheader("What pushed this answer")
-        st.bar_chart({"contribution": [row["contribution"] for row in rows]},
-                     x=None, y="contribution", horizontal=True)
+        # Indexed by feature name: an unlabelled axis of row numbers says nothing.
+        chart = {row["feature"]: row["contribution"] for row in rows}
+        st.bar_chart(chart, x_label="contribution", horizontal=True)
         st.table(rows)
         st.caption(
             f"Base value {explanation['base_value']:+.3f}; base plus the contributions equals "

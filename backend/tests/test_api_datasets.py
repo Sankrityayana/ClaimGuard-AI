@@ -1,4 +1,5 @@
 import io
+from functools import lru_cache
 
 import pandas as pd
 import pytest
@@ -17,7 +18,10 @@ COLUMNS = list(ROLES)
 TOKEN = "test-token-long-enough"
 
 
+@lru_cache(maxsize=8)
 def workbook_bytes(rows=8, drop=None):
+    # Cached: an xlsx carries creation timestamps, so building it twice yields different
+    # bytes and the duplicate-detection tests would fail at random.
     data = {}
     for name in COLUMNS:
         if name == drop:
@@ -344,3 +348,84 @@ def test_a_dataset_with_predictions_is_not_replaced(client, engine):
 
     assert second.status_code == 409
     assert "predictions" in second.json()["error"]["message"]
+
+
+def test_the_records_endpoint_lists_real_ids(client):
+    # The UI needs ids it can show; typing a primary key failed three times in integration.
+    upload(client)
+
+    rows = client.get("/api/v1/datasets/1/records").json()
+
+    assert rows
+    assert {"id", "payer", "cpt_code", "denial_category"} <= set(rows[0])
+
+
+def test_every_dimension_returns_one_shape(client):
+    dataset_id = upload(client).json()["id"]
+
+    shapes = {}
+    for dimension in ("payer", "location", "pos", "category"):
+        body = client.get(
+            "/api/v1/analytics/denials", params={"dataset_id": dataset_id, "dimension": dimension}
+        ).json()
+        shapes[dimension] = set(body["items"][0]) if body["items"] else set()
+        assert body["measure"]
+
+    assert len({frozenset(value) for value in shapes.values()}) == 1
+    assert shapes["payer"] == {"value", "count", "rate"}
+
+
+def test_the_records_endpoint_returns_ids_in_order(client):
+    upload(client)
+
+    ids = [row["id"] for row in client.get("/api/v1/datasets/1/records").json()]
+
+    assert ids == sorted(ids)
+
+
+def test_a_dimension_count_matches_its_denials(client):
+    dataset_id = upload(client).json()["id"]
+
+    body = client.get(
+        "/api/v1/analytics/denials", params={"dataset_id": dataset_id, "dimension": "payer"}
+    ).json()
+
+    total = sum(item["count"] for item in body["items"])
+    assert total == client.get(
+        "/api/v1/analytics/overview", params={"dataset_id": dataset_id}
+    ).json()["denied"]
+
+
+def test_records_are_ordered_even_when_inserted_out_of_order(client, engine):
+    # Insertion order is not id order once rows are written explicitly, and the picker reads
+    # better sorted.
+    from sqlalchemy.orm import Session
+
+    from app.database.models import Dataset, DenialRecord
+
+    with Session(engine) as session:
+        dataset = Dataset(filename="b.xlsx", sheet="Flat Data", rows=2, sha256="c" * 64)
+        session.add(dataset)
+        session.flush()
+        for identifier in (9, 3):
+            session.add(
+                DenialRecord(
+                    id=identifier,
+                    dataset_id=dataset.id,
+                    row_hash=f"r{identifier}",
+                    payer="Medicare",
+                    facility="Facility",
+                    pos="01",
+                    location="Site 1",
+                    cpt_code="90001",
+                    units=1,
+                    denied_amount=1.0,
+                    denial_category="Bundled",
+                )
+            )
+        session.commit()
+        dataset_id = dataset.id
+
+    ids = [row["id"] for row in client.get(f"/api/v1/datasets/{dataset_id}/records").json()]
+
+    assert ids == [3, 9]
