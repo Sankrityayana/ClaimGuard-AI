@@ -667,3 +667,18 @@ def test_the_training_frame_is_built_from_stored_records(session):
     assert len(frame) == 30
     assert "Patient Number" in frame.columns
     assert set(frame["Denial Category"]) == {"Bundled", "Contractual", "Information Required"}
+
+
+def test_training_refuses_records_without_a_group_key(session, tmp_path):
+    # A missing group key once made training fall back to a different grouping, which
+    # silently produced a lower score than the model card describes.
+    from app.core.errors import ApiError
+    from app.services.models import train
+
+    dataset = seed(session, rows=60)
+    for record in session.query(DenialRecord).all():
+        record.group_hash = None
+    session.commit()
+
+    with pytest.raises(ApiError, match="re-upload the dataset"):
+        train(session, dataset.id, artifact_dir=tmp_path / "a")

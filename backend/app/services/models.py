@@ -26,12 +26,22 @@ def training_frame(session, dataset_id):
             DenialRecord.dataset_id == dataset_id, DenialRecord.denial_category.is_not(None)
         )
     ).all()
+    missing = [row for row in rows if not row.group_hash]
+    if missing:
+        # Falling back to another key would silently change the split, and the model card
+        # promises a patient-grouped split. Refuse instead of training something else.
+        raise ApiError(
+            409,
+            "missing_group_hash",
+            f"{len(missing)} of {len(rows)} records predate the group key; re-upload the "
+            "dataset so training can group by patient",
+        )
     return pd.DataFrame(
         [
             {
                 # Named "Patient Number" because the training split groups on that column;
                 # the value is the stored hash, not an identifier.
-                "Patient Number": row.group_hash or row.row_hash,
+                "Patient Number": row.group_hash,
                 "Payer Name": row.payer,
                 "(Non)Facility": row.facility,
                 "Medicare POS Number": row.pos,
