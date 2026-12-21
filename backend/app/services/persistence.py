@@ -1,10 +1,16 @@
 import hashlib
 import json
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 
 from app.core.errors import ApiError
-from app.database.models import DataQualityReport, Dataset, DenialRecord
+from app.database.models import (
+    DataQualityReport,
+    Dataset,
+    DenialRecord,
+    Investigation,
+    Prediction,
+)
 from ml.data.dictionary import target_column
 
 # Only denied lines are stored. The full ledger is 132k rows of analytics that the summary
@@ -19,13 +25,59 @@ def find_by_hash(session, sha256):
     return session.scalar(select(Dataset).where(Dataset.sha256 == sha256))
 
 
+def _replace_stale(session, dataset):
+    # The patient identifier is never stored, so records written before the group key existed
+    # cannot be repaired in place. Replacing the dataset is the only route, and it is safe
+    # only while nothing has been predicted from it.
+    predicted = session.scalar(
+        select(func.count())
+        .select_from(Prediction)
+        .join(DenialRecord, Prediction.denial_record_id == DenialRecord.id)
+        .where(DenialRecord.dataset_id == dataset.id)
+    )
+    if predicted:
+        raise ApiError(
+            409,
+            "duplicate_upload",
+            f"dataset {dataset.id} has predictions; it cannot be replaced",
+        )
+    session.execute(
+        delete(Investigation).where(
+            Investigation.denial_record_id.in_(
+                select(DenialRecord.id).where(DenialRecord.dataset_id == dataset.id)
+            )
+        )
+    )
+    session.execute(
+        delete(Prediction).where(
+            Prediction.denial_record_id.in_(
+                select(DenialRecord.id).where(DenialRecord.dataset_id == dataset.id)
+            )
+        )
+    )
+    session.execute(delete(DenialRecord).where(DenialRecord.dataset_id == dataset.id))
+    session.execute(delete(DataQualityReport).where(DataQualityReport.dataset_id == dataset.id))
+    session.delete(dataset)
+    session.flush()
+
+
 def store_upload(session, filename, sheet, content, report, summary, eda, denied_rows):
     sha256 = file_hash(content)
     existing = find_by_hash(session, sha256)
     if existing is not None:
-        raise ApiError(
-            409, "duplicate_upload", f"this file was already uploaded as dataset {existing.id}"
+        stale = session.scalar(
+            select(func.count())
+            .select_from(DenialRecord)
+            .where(DenialRecord.dataset_id == existing.id, DenialRecord.group_hash.is_(None))
         )
+        if stale:
+            _replace_stale(session, existing)
+        else:
+            raise ApiError(
+                409,
+                "duplicate_upload",
+                f"this file was already uploaded as dataset {existing.id}",
+            )
 
     dataset = Dataset(filename=filename, sheet=sheet, rows=report["rows"], sha256=sha256)
     session.add(dataset)

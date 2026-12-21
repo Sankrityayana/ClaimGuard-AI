@@ -278,3 +278,69 @@ def test_a_dataset_without_a_quality_report_is_a_404(client, engine):
 
     assert response.status_code == 404
     assert "no quality report" in response.json()["error"]["message"]
+
+
+def test_a_stale_upload_can_be_replaced(client, engine):
+    # Records written before the group key existed cannot be repaired, so the same file must
+    # be re-uploadable rather than blocked as a duplicate.
+    from sqlalchemy.orm import Session
+
+    from app.database.models import DenialRecord
+
+    upload(client)
+    with Session(engine) as session:
+        for record in session.query(DenialRecord).all():
+            record.group_hash = None
+        session.commit()
+
+    second = upload(client)
+
+    assert second.status_code == 200, second.text
+    with Session(engine) as session:
+        records = session.query(DenialRecord).all()
+        assert records
+        assert all(record.group_hash for record in records)
+
+
+def test_a_fresh_upload_is_still_a_duplicate(client):
+    upload(client)
+
+    second = upload(client)
+
+    assert second.status_code == 409
+
+
+def test_a_dataset_with_predictions_is_not_replaced(client, engine):
+    from sqlalchemy.orm import Session
+
+    from app.database.models import DenialRecord, ModelVersion, Prediction
+
+    upload(client)
+    with Session(engine) as session:
+        for record in session.query(DenialRecord).all():
+            record.group_hash = None
+        version = ModelVersion(
+            name="m",
+            version=1,
+            algorithm="xgboost",
+            artifact_path="a",
+            artifact_sha256="b",
+            stage="production",
+        )
+        session.add(version)
+        session.flush()
+        record = session.query(DenialRecord).first()
+        session.add(
+            Prediction(
+                model_version_id=version.id,
+                denial_record_id=record.id,
+                predicted_category="Bundled",
+                score=0.5,
+            )
+        )
+        session.commit()
+
+    second = upload(client)
+
+    assert second.status_code == 409
+    assert "predictions" in second.json()["error"]["message"]
