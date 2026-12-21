@@ -1,0 +1,21 @@
+# Weights and severity for the investigation queue. Editable: the score recomputes from this
+# file, so changing a number changes the queue without touching code.
+weights:
+  amount_percentile: 0.4
+  category_severity: 0.4
+  payer: 0.2
+
+severity:
+  Information Required: 1.0
+  Benefit Coverage: 0.9
+  Medical Necessity: 0.9
+  Physician Enrollment: 0.7
+  Bundled: 0.6
+  Contractual: 0.5
+  Reimbursement Adj.: 0.4
+  Other: 0.3
+
+payer:
+  Medicare: 1.0
+  Medicaid: 0.9
+  Commercial: 0.8
