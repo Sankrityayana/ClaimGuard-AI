@@ -142,3 +142,17 @@ def test_a_get_keeps_the_short_timeout(captured):
     ApiClient(BASE, "t", timeout=30).list_datasets()
 
     assert captured[0]["timeout"] == 30
+
+
+def test_a_timeout_names_the_limit_that_applied(monkeypatch):
+    # A per-call limit must be the one reported, or the message sends you looking at the
+    # wrong setting.
+    def slow(*_args, **_kwargs):
+        raise requests.Timeout()
+
+    monkeypatch.setattr(requests, "request", slow)
+
+    with pytest.raises(ApiError) as caught:
+        ApiClient(BASE, "t", timeout=30).train_model(1)
+
+    assert "300s" in caught.value.message
