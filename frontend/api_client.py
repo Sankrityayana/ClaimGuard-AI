@@ -4,6 +4,8 @@ from functools import lru_cache
 import requests
 
 DEFAULT_TIMEOUT = 30
+# Training fits four models over every labelled row; 30s is a page-load budget, not this one.
+TRAIN_TIMEOUT = 300
 
 
 class ApiError(Exception):
@@ -22,17 +24,22 @@ class ApiClient:
         self.token = token
         self.timeout = timeout
 
-    def _request(self, method, path, **kwargs):
+    def _request(self, method, path, timeout=None, **kwargs):
         headers = {}
         # The token goes only where it is required, so a GET cannot leak it into a log.
         if method in {"POST", "PATCH"}:
             headers["Authorization"] = f"Bearer {self.token}"
         try:
             response = requests.request(
-                method, f"{self.base_url}{path}", headers=headers, timeout=self.timeout, **kwargs
+                method,
+                f"{self.base_url}{path}",
+                headers=headers,
+                timeout=self.timeout if timeout is None else timeout,
+                **kwargs,
             )
         except requests.Timeout as exc:
-            raise ApiError(0, "timeout", f"the API did not answer within {self.timeout}s") from exc
+            limit = self.timeout if timeout is None else timeout
+            raise ApiError(0, "timeout", f"the API did not answer within {limit}s") from exc
         except requests.RequestException as exc:
             raise ApiError(0, "unreachable", "the API is not reachable") from exc
 
@@ -77,6 +84,7 @@ class ApiClient:
             "POST",
             "/api/v1/models/train",
             json={"dataset_id": dataset_id, "algorithm": algorithm, "seed": seed},
+            timeout=TRAIN_TIMEOUT,
         )
 
     def list_models(self):

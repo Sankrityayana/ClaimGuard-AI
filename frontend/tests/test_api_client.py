@@ -125,3 +125,20 @@ def test_the_timeout_is_passed_to_every_call(captured):
     ApiClient(BASE, "t", timeout=7).overview(1)
 
     assert captured[0]["timeout"] == 7
+
+
+def test_training_gets_a_longer_timeout_than_a_page_load(captured):
+    # Four models over every labelled row takes far longer than a GET; a shared 30s limit
+    # made training look like a failure while it was still running.
+    from frontend.api_client import TRAIN_TIMEOUT
+
+    ApiClient(BASE, "t").train_model(1)
+
+    assert captured[0]["timeout"] == TRAIN_TIMEOUT
+    assert TRAIN_TIMEOUT > ApiClient(BASE, "t").timeout
+
+
+def test_a_get_keeps_the_short_timeout(captured):
+    ApiClient(BASE, "t", timeout=30).list_datasets()
+
+    assert captured[0]["timeout"] == 30
