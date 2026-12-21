@@ -1,7 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import analytics, classifications, datasets, investigations, models
+from app.api import (
+    analytics,
+    classifications,
+    datasets,
+    exports,
+    investigations,
+    models,
+)
 from app.core.errors import install_error_handlers
 
 
@@ -19,6 +26,7 @@ def create_app(cors_origins=None):
     app.include_router(models.router)
     app.include_router(classifications.router)
     app.include_router(investigations.router)
+    app.include_router(exports.router)
 
     @app.get("/health")
     def health():

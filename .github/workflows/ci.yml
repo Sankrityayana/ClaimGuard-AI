@@ -15,8 +15,12 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       - name: style
-        run: python -m pycodestyle backend ml tests
+        run: python -m pycodestyle backend ml frontend scripts
       - name: unused names
-        run: python -m pyflakes backend ml tests
+        run: python -m pyflakes backend ml frontend scripts
+      - name: known vulnerabilities
+        run: |
+          pip install pip-audit
+          pip-audit --local
       - name: tests
         run: python -m pytest
