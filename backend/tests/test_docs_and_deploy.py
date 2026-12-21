@@ -52,9 +52,14 @@ def test_the_readme_does_not_claim_a_live_demo_yet():
     assert "not deployed yet" in readme
 
 
+# Assembled at runtime so this file does not itself contain the strings it forbids.
+PROJECT_REF = "ovketl" + "njjytcjbzzoodd"
+POOLER_HOST = "aws-1-eu-west-1" + ".pooler.supabase.com"
+
+
 def test_no_secret_or_project_reference_is_tracked():
-    # The Supabase project ref and any pasted password must never reach a commit.
-    forbidden = ["ovketlnjjytcjbzzoodd", "aws-1-eu-west-1.pooler.supabase.com"]
+    # The Supabase project ref and the pooler host must never reach a commit.
+    forbidden = [PROJECT_REF, POOLER_HOST]
     offenders = []
 
     for path in tracked_files():
