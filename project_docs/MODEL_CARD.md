@@ -20,6 +20,19 @@ columns: payer, facility type, place of service, location, CPT code, modifier an
 | It cannot compare **providers** | there is no provider field; location is the closest dimension |
 | It cannot show a **trend** | there are no dates |
 
+## Result, measured after the fact
+
+| Measure | Value |
+|---|---|
+| Macro-F1, approved model (XGBoost) | **0.285** |
+| Majority-class baseline | 0.031 |
+| Gap | +0.254 |
+| Split | GroupKFold(5) on a hashed patient key |
+| Rows | 2,263 labelled denials, 15 categories |
+
+The expected range below was 0.30–0.55. The result is **0.285, just below it**, and that miss
+stays on the record rather than being rounded into the range.
+
 ## Expected performance, recorded in advance
 
 2,263 labelled rows, 15 categories, 7 coarse features, three payers, no dates.
@@ -53,6 +66,10 @@ RandomForest in this shap/sklearn combination, so the forest's explanations cann
 verified as exact. XGBoost explains 200 rows in 0.3 seconds with additivity holding.
 
 An unexplainable model is not approvable in a project whose fourth module is explainability.
+
+A forest trained during integration confirmed this: `POST /classifications` returned
+`ExplainError: RandomForestClassifier cannot be explained exactly` until an XGBoost model was
+approved. The refusal is enforced, not advisory.
 
 ## How it is evaluated
 

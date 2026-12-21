@@ -1,0 +1,30 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env}
+    volumes:
+      # Artifacts outlive the container, so a trained model is not lost on restart.
+      - artifacts:/app/ml/artifacts
+    restart: unless-stopped
+
+  ui:
+    build: .
+    command: >
+      python -m streamlit run frontend/app.py
+      --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      API_BASE_URL: http://api:8000
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env}
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  artifacts:

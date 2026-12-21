@@ -1,0 +1,134 @@
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def tracked_files():
+    listed = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split()
+    return [ROOT / name for name in listed if (ROOT / name).is_file()]
+
+
+def read(path):
+    return (ROOT / path).read_text()
+
+
+def test_the_readme_and_the_model_card_agree_on_the_score():
+    # A README that quotes a different number from the model card is the first thing a
+    # reviewer checks, and the first thing that drifts.
+    readme = read("README.md")
+    card = read("project_docs/MODEL_CARD.md")
+
+    for pattern in (r"0\.285", r"0\.031", r"0\.254"):
+        assert re.search(pattern, readme), pattern
+        assert re.search(pattern, card), pattern
+
+
+def test_the_readme_states_every_limit():
+    readme = read("README.md")
+    limits = [
+        "Predict whether a claim will be denied",
+        "Predict the denial amount",
+        "Say why a denial happened",
+        "Compare providers",
+        "Show a trend",
+    ]
+
+    for limit in limits:
+        assert limit in readme, limit
+
+
+def test_the_readme_does_not_claim_a_live_demo_yet():
+    # The line is replaced only after the URL has been loaded once; claiming it early is the
+    # kind of detail a reviewer checks by clicking.
+    readme = read("README.md")
+
+    assert "not deployed yet" in readme
+
+
+def test_no_secret_or_project_reference_is_tracked():
+    # The Supabase project ref and any pasted password must never reach a commit.
+    forbidden = ["ovketlnjjytcjbzzoodd", "aws-1-eu-west-1.pooler.supabase.com"]
+    offenders = []
+
+    for path in tracked_files():
+        if path.suffix in {".png", ".xlsx", ".joblib", ".db"}:
+            continue
+        text = path.read_text(errors="ignore")
+        for needle in forbidden:
+            if needle in text:
+                offenders.append(f"{path.relative_to(ROOT)}: {needle}")
+
+    assert offenders == []
+
+
+def test_no_tracked_file_carries_a_password_in_a_url():
+    pattern = re.compile(r"postgresql\+psycopg://[^:\s]+:[^@\s<]{6,}@")
+    offenders = []
+
+    for path in tracked_files():
+        if path.suffix in {".png", ".xlsx", ".joblib", ".db"}:
+            continue
+        for match in pattern.finditer(path.read_text(errors="ignore")):
+            offenders.append(f"{path.relative_to(ROOT)}: {match.group(0)[:40]}")
+
+    assert offenders == []
+
+
+def test_the_dockerfile_runs_as_a_non_root_user():
+    text = read("Dockerfile")
+
+    assert re.search(r"^USER (?!root)", text, re.MULTILINE)
+    assert "useradd" in text
+
+
+def test_the_dockerfile_has_a_healthcheck():
+    assert "HEALTHCHECK" in read("Dockerfile")
+
+
+def test_compose_declares_both_services_and_requires_its_secrets():
+    config = yaml.safe_load(read("docker-compose.yml"))
+
+    assert set(config["services"]) == {"api", "ui"}
+    for key in ("DATABASE_URL", "API_TOKEN", "CORS_ORIGINS"):
+        assert f"${{{key}:" in config["services"]["api"]["environment"][key]
+
+
+def test_compose_keeps_artifacts_outside_the_container():
+    config = yaml.safe_load(read("docker-compose.yml"))
+
+    assert "artifacts" in config["volumes"]
+    assert any("artifacts" in mount for mount in config["services"]["api"]["volumes"])
+
+
+def test_the_readme_commands_exist_in_the_repository():
+    readme = read("README.md")
+
+    for path in (
+        "requirements-dev.txt",
+        "backend/alembic.ini",
+        "frontend/app.py",
+        ".env.example",
+    ):
+        assert (ROOT / path).exists(), path
+        assert path in readme, path
+
+
+def test_the_deployment_doc_admits_the_cold_start():
+    text = read("docs/DEPLOYMENT.md")
+
+    # The advice, not just the number: the same figure appears elsewhere in the file, so
+    # asserting "30 seconds" alone survives deleting the sentence a visitor needs.
+    assert "first load may take 30 seconds" in text
+    assert "never been built here" in text
+
+
+@pytest.mark.parametrize("path", ["docs/SECURITY.md", "docs/DEPLOYMENT.md", "README.md"])
+def test_documents_are_not_empty(path):
+    assert len(read(path)) > 500
