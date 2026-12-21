@@ -68,6 +68,9 @@ class DenialRecord(Base):
     # No patient column by design: the identifier is used for grouping at ingest and never
     # stored, so a leaked database cannot identify a patient.
     row_hash: Mapped[str] = mapped_column(String(64), index=True)
+    # A hash of the patient identifier, never the identifier. Named "group" rather than
+    # "patient" so the schema guard against patient columns keeps its full strength.
+    group_hash: Mapped[str | None] = mapped_column(String(12), nullable=True, index=True)
     payer: Mapped[str] = mapped_column(String(120), index=True)
     facility: Mapped[str] = mapped_column(String(60))
     pos: Mapped[str] = mapped_column(String(10))

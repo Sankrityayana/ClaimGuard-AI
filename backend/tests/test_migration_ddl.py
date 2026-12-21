@@ -68,3 +68,36 @@ def test_a_model_name_and_version_are_unique_together(ddl):
     # Retraining produces version 2 of the same model; the pair must be unique, not the name.
     assert "uq_model_name_version" in ddl
     assert "UNIQUE (name, version)" in ddl
+
+
+def test_a_fresh_database_upgrades_from_nothing_to_head(tmp_path):
+    # 0001 builds the schema from the current models, so 0002 and 0003 must tolerate columns
+    # that already exist. Without this test the failure only appears on a new deployment.
+    import sqlite3
+    import subprocess
+
+    database = tmp_path / "fresh.db"
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{database}",
+        "PYTHONPATH": str(ROOT / "backend"),
+    }
+    completed = subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+    with sqlite3.connect(database) as connection:
+        tables = {row[0] for row in connection.execute("select name from sqlite_master")}
+        denial_columns = {row[1] for row in connection.execute("pragma table_info(denial_records)")}
+        evaluation_columns = {
+            row[1] for row in connection.execute("pragma table_info(model_evaluations)")
+        }
+
+    assert set(Base.metadata.tables) <= tables
+    assert "group_hash" in denial_columns
+    assert "baseline_macro_f1" in evaluation_columns

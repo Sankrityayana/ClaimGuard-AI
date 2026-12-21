@@ -3,25 +3,53 @@ import json
 from pathlib import Path
 
 import joblib
+import pandas as pd
 from sqlalchemy import select
 
 from app.core.errors import ApiError
-from app.database.models import Dataset, ModelEvaluation, ModelVersion
+from app.database.models import Dataset, DenialRecord, ModelEvaluation, ModelVersion
+from ml.data.dictionary import target_column
 from ml.training.train import train_all
 
 ARTIFACT_DIR = Path("ml/artifacts")
-SOURCE_DIR = Path("datasets/raw")
 
 
 def _sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def train(session, dataset_id, algorithm="xgboost", seed=7, artifact_dir=None, source_dir=None):
-    # Resolved at call time, not bound as defaults: a default freezes the value at import and
-    # cannot be redirected by a test or a different deployment layout.
+def training_frame(session, dataset_id):
+    # The stored denial records are the training data: re-reading the 18 MB workbook would
+    # mean keeping a file the upload path deliberately does not retain.
+    rows = session.scalars(
+        select(DenialRecord).where(
+            DenialRecord.dataset_id == dataset_id, DenialRecord.denial_category.is_not(None)
+        )
+    ).all()
+    return pd.DataFrame(
+        [
+            {
+                # Named "Patient Number" because the training split groups on that column;
+                # the value is the stored hash, not an identifier.
+                "Patient Number": row.group_hash or row.row_hash,
+                "Payer Name": row.payer,
+                "(Non)Facility": row.facility,
+                "Medicare POS Number": row.pos,
+                "Location Name": row.location,
+                "Cpt Code": row.cpt_code,
+                "CPT Modifier": row.cpt_modifier,
+                "Units": row.units,
+                target_column(): row.denial_category,
+            }
+            for row in rows
+        ]
+    )
+
+
+def train(session, dataset_id, algorithm="xgboost", seed=7, artifact_dir=None):
+    # Resolved at call time, not bound as a default: a default freezes the value at import
+    # and cannot be redirected by a test or a different deployment layout.
     artifact_dir = ARTIFACT_DIR if artifact_dir is None else artifact_dir
-    source_dir = SOURCE_DIR if source_dir is None else source_dir
     # Training needs the file name and sheet, nothing from the quality report.
     dataset = session.get(Dataset, dataset_id)
     if dataset is None:
@@ -29,17 +57,13 @@ def train(session, dataset_id, algorithm="xgboost", seed=7, artifact_dir=None, s
     if algorithm not in {"logistic", "tree", "forest", "xgboost"}:
         raise ApiError(422, "invalid_algorithm", f"unknown algorithm {algorithm!r}", "algorithm")
 
-    from ml.data.ingest import ingest
-
-    source = Path(source_dir) / dataset.filename
-    if not source.exists():
+    frame = training_frame(session, dataset_id)
+    if len(frame) < 50:
         raise ApiError(
             409,
-            "source_missing",
-            "the original workbook is not on disk; uploads are validated but not retained",
+            "not_enough_labelled_rows",
+            f"dataset {dataset_id} has {len(frame)} labelled rows; at least 50 are needed",
         )
-
-    frame, _report = ingest(source, dataset.sheet)
     results = train_all(frame, seed=seed)
     chosen = results["models"][algorithm]
 

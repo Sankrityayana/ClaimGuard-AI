@@ -45,6 +45,9 @@ def store_upload(session, filename, sheet, content, report, summary, eda, denied
                 row_hash=hashlib.sha256(
                     f"{row['Payer Name']}|{row['Cpt Code']}|{row['Units']}".encode()
                 ).hexdigest(),
+                group_hash=hashlib.sha256(
+                    str(row["Patient Number"]).encode()
+                ).hexdigest()[:12],
                 payer=str(row["Payer Name"]),
                 facility=str(row["(Non)Facility"]),
                 pos=str(row["Medicare POS Number"]),

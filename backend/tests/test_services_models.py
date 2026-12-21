@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def seed(session, rows=30):
             DenialRecord(
                 dataset_id=dataset.id,
                 row_hash=f"r{index}",
+                group_hash=hashlib.sha256(f"P{index // 3}".encode()).hexdigest()[:12],
                 payer="Medicare" if index % 2 == 0 else "Commercial",
                 facility="Facility",
                 pos=f"{index % 3 + 1:02d}",
@@ -488,15 +490,9 @@ def test_training_stores_a_version_an_evaluation_and_an_artifact(session, tmp_pa
     from app.database.models import ModelEvaluation
     from app.services.models import train
 
-    dataset = Dataset(filename="train.xlsx", sheet="Flat Data", rows=30, sha256="b" * 64)
-    session.add(dataset)
-    session.commit()
-    source_dir = tmp_path / "raw"
-    write_workbook(source_dir / "train.xlsx", rows=30)
-
+    dataset = seed(session, rows=60)
     version, results = train(
-        session, dataset.id, algorithm="xgboost", seed=0,
-        artifact_dir=tmp_path / "artifacts", source_dir=source_dir,
+        session, dataset.id, algorithm="xgboost", seed=0, artifact_dir=tmp_path / "artifacts"
     )
 
     assert version.version == 1
@@ -512,32 +508,24 @@ def test_training_stores_a_version_an_evaluation_and_an_artifact(session, tmp_pa
 def test_a_second_training_increments_the_version(session, tmp_path):
     from app.services.models import train
 
-    dataset = Dataset(filename="train.xlsx", sheet="Flat Data", rows=30, sha256="c" * 64)
-    session.add(dataset)
-    session.commit()
-    source_dir = tmp_path / "raw"
-    write_workbook(source_dir / "train.xlsx", rows=30)
+    dataset = seed(session, rows=60)
 
-    first, _ = train(
-        session, dataset.id, seed=0, artifact_dir=tmp_path / "a", source_dir=source_dir
-    )
-    second, _ = train(
-        session, dataset.id, seed=0, artifact_dir=tmp_path / "a", source_dir=source_dir
-    )
+    first, _ = train(session, dataset.id, seed=0, artifact_dir=tmp_path / "a")
+    second, _ = train(session, dataset.id, seed=0, artifact_dir=tmp_path / "a")
 
     assert (first.version, second.version) == (1, 2)
 
 
-def test_training_without_the_workbook_on_disk_is_refused(session, tmp_path):
+def test_training_with_too_few_labelled_rows_is_refused(session, tmp_path):
+    # A model fitted on a handful of rows is not a model, so the API refuses rather than
+    # returning a number nobody should trust.
     from app.core.errors import ApiError
     from app.services.models import train
 
-    dataset = Dataset(filename="missing.xlsx", sheet="Flat Data", rows=1, sha256="d" * 64)
-    session.add(dataset)
-    session.commit()
+    dataset = seed(session, rows=10)
 
-    with pytest.raises(ApiError, match="not on disk"):
-        train(session, dataset.id, source_dir=tmp_path / "nothing")
+    with pytest.raises(ApiError, match="at least 50"):
+        train(session, dataset.id, artifact_dir=tmp_path / "a")
 
 
 def test_an_unknown_algorithm_is_refused(session):
@@ -564,14 +552,9 @@ def test_the_train_endpoint_stores_a_model(client, engine, tmp_path, monkeypatch
     from app.services import models as service
 
     with Session(engine) as active:
-        dataset = Dataset(filename="api.xlsx", sheet="Flat Data", rows=30, sha256="f" * 64)
-        active.add(dataset)
-        active.commit()
+        dataset = seed(active, rows=60)
         dataset_id = dataset.id
 
-    source_dir = tmp_path / "raw"
-    write_workbook(source_dir / "api.xlsx", rows=30)
-    monkeypatch.setattr(service, "SOURCE_DIR", source_dir)
     monkeypatch.setattr(service, "ARTIFACT_DIR", tmp_path / "artifacts")
 
     response = client.post(
@@ -623,15 +606,64 @@ def test_training_writes_its_artifact_where_it_is_told(session, tmp_path):
     # A hardcoded artifact directory would silently write into the repo during a test run.
     from app.services.models import train
 
-    dataset = Dataset(filename="train.xlsx", sheet="Flat Data", rows=30, sha256="a1" * 32)
-    session.add(dataset)
-    session.commit()
-    source_dir = tmp_path / "raw"
-    write_workbook(source_dir / "train.xlsx", rows=30)
+    dataset = seed(session, rows=60)
     target = tmp_path / "somewhere-else"
 
-    version, _ = train(
-        session, dataset.id, seed=0, artifact_dir=target, source_dir=source_dir
-    )
+    version, _ = train(session, dataset.id, seed=0, artifact_dir=target)
 
     assert Path(version.artifact_path).parent == target
+
+
+def test_stored_denial_records_carry_a_hashed_group_not_an_identifier(session):
+    # The grouped split needs a key; the schema must never hold the identifier itself.
+    seed(session)
+    record = session.query(DenialRecord).first()
+
+    assert record.group_hash
+    assert len(record.group_hash) == 12
+    assert "SYN" not in record.group_hash
+    assert not any("patient" in column.name for column in DenialRecord.__table__.columns)
+
+
+def test_the_upload_hashes_the_patient_id_into_a_group(session):
+    from app.services.persistence import store_upload
+
+    dataset = store_upload(
+        session,
+        filename="b.xlsx",
+        sheet="Flat Data",
+        content=b"bytes",
+        report={"rows": 1, "columns": 21, "duplicates": 0, "high_null": [],
+                "usable_features": [], "dropped": []},
+        summary={},
+        eda={},
+        denied_rows=[
+            {
+                "Patient Number": "SYN123",
+                "Payer Name": "Medicare",
+                "(Non)Facility": "Facility",
+                "Medicare POS Number": "01",
+                "Location Name": "Site 1",
+                "Cpt Code": "90001",
+                "CPT Modifier": None,
+                "Units": 1,
+                "Denial Amount": 10.0,
+                "Denial Category": "Bundled",
+            }
+        ],
+    )
+    record = session.query(DenialRecord).filter_by(dataset_id=dataset.id).one()
+
+    assert record.group_hash == hashlib.sha256(b"SYN123").hexdigest()[:12]
+    assert "SYN123" not in record.group_hash
+
+
+def test_the_training_frame_is_built_from_stored_records(session):
+    from app.services.models import training_frame
+
+    dataset = seed(session, rows=30)
+    frame = training_frame(session, dataset.id)
+
+    assert len(frame) == 30
+    assert "Patient Number" in frame.columns
+    assert set(frame["Denial Category"]) == {"Bundled", "Contractual", "Information Required"}
