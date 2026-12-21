@@ -14,6 +14,7 @@ class MetricsOut(BaseModel):
     model_id: int
     split: str
     macro_f1: float
+    baseline_macro_f1: float | None = None
     per_class: dict
     confusion: list[list[int]]
 

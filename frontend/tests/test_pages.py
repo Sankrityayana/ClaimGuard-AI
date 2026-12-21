@@ -190,3 +190,232 @@ def test_the_overview_page_survives_the_real_payer_shape(monkeypatch):
 
     assert not app.exception
     assert any("Medicare" in str(table.value) for table in app.table)
+
+
+WORK_PAGES = [
+    str(ROOT / "frontend/pages/4_Model.py"),
+    str(ROOT / "frontend/pages/5_Classify.py"),
+    str(ROOT / "frontend/pages/6_Queue.py"),
+]
+
+
+class WorkClient(FakeClient):
+    # Shapes copied from backend/app/schemas/model.py, not invented.
+    calls = None
+
+    def __init__(self, fail_with=None):
+        super().__init__(fail_with)
+        self.calls = []
+
+    def list_models(self):
+        self._maybe_fail()
+        return [
+            {
+                "id": 1,
+                "name": "denial-classifier",
+                "version": 1,
+                "algorithm": "xgboost",
+                "stage": "staging",
+                "artifact_sha256": "a" * 64,
+            }
+        ]
+
+    def model_metrics(self, model_id):
+        self._maybe_fail()
+        return {
+            "model_id": model_id,
+            "split": "GroupKFold(5) on hashed patient",
+            "macro_f1": 0.285,
+            "baseline_macro_f1": 0.031,
+            "per_class": {"Bundled": 0.4, "Contractual": 0.2},
+            "confusion": [[3, 1], [2, 4]],
+        }
+
+    def train_model(self, dataset_id, algorithm="xgboost", seed=7):
+        self._maybe_fail()
+        return {
+            "id": 2,
+            "name": "denial-classifier",
+            "version": 2,
+            "algorithm": algorithm,
+            "stage": "staging",
+            "artifact_sha256": "b" * 64,
+        }
+
+    def approve_model(self, model_id):
+        self._maybe_fail()
+        self.calls.append(("approve_model", model_id))
+        return {
+            "id": model_id,
+            "name": "denial-classifier",
+            "version": 1,
+            "algorithm": "xgboost",
+            "stage": "production",
+            "artifact_sha256": "a" * 64,
+        }
+
+    def classify(self, record_id, model_version_id=None):
+        self._maybe_fail()
+        return {
+            "id": 7,
+            "model_version_id": 1,
+            "denial_record_id": record_id,
+            "predicted_category": "Benefit Coverage",
+            "score": 0.62,
+        }
+
+    def explanation(self, prediction_id):
+        self._maybe_fail()
+        return {
+            "prediction_id": prediction_id,
+            "predicted_category": "Benefit Coverage",
+            "score": 0.62,
+            "base_value": -0.034,
+            "contributions": [
+                {"feature": "Cpt Code", "contribution": 0.5522},
+                {"feature": "Payer Name", "contribution": 0.1658},
+            ],
+        }
+
+    def list_investigations(self, status=None, limit=50):
+        self._maybe_fail()
+        self.calls.append(("list_investigations", status))
+        return [
+            {
+                "id": 1,
+                "denial_record_id": 3,
+                "status": status or "pending",
+                "priority_score": 0.54,
+                "reviewer": None,
+                "notes": None,
+            }
+        ]
+
+    def update_investigation(self, investigation_id, status, note=None, reviewer=None):
+        self._maybe_fail()
+        self.calls.append(("update_investigation", investigation_id, status))
+        return {
+            "id": investigation_id,
+            "denial_record_id": 3,
+            "status": status,
+            "priority_score": 0.54,
+            "reviewer": reviewer,
+            "notes": note,
+        }
+
+
+def test_the_model_page_renders(monkeypatch):
+    app = run_page(WORK_PAGES[0], monkeypatch, WorkClient())
+
+    assert not app.exception
+    assert app.header[0].value == "Model"
+
+
+def test_the_model_page_shows_the_score_beside_the_baseline(monkeypatch):
+    app = run_page(WORK_PAGES[0], monkeypatch, WorkClient())
+
+    values = [metric.value for metric in app.metric]
+    assert "0.285" in values
+    assert "0.031" in values
+
+
+def test_the_model_page_states_the_gap(monkeypatch):
+    app = run_page(WORK_PAGES[0], monkeypatch, WorkClient())
+
+    assert any("+0.254" in caption.value for caption in app.caption)
+
+
+def test_the_model_page_shows_per_class_recall(monkeypatch):
+    app = run_page(WORK_PAGES[0], monkeypatch, WorkClient())
+
+    assert app.table
+
+
+def test_the_classify_page_renders(monkeypatch):
+    app = run_page(WORK_PAGES[1], monkeypatch, WorkClient())
+
+    assert not app.exception
+    assert app.header[0].value == "Classify a denial"
+
+
+def test_the_classify_page_shows_contributions(monkeypatch):
+    app = run_page(WORK_PAGES[1], monkeypatch, WorkClient())
+    app.button[0].click().run()
+
+    assert not app.exception
+    table = app.table[0].value
+    assert "Cpt Code" in table["feature"].tolist()
+    assert table["contribution"].iloc[0] == 0.5522
+
+
+def test_the_classify_page_warns_about_the_score(monkeypatch):
+    app = run_page(WORK_PAGES[1], monkeypatch, WorkClient())
+    app.button[0].click().run()
+
+    assert any("not a calibrated" in caption.value for caption in app.caption)
+
+
+def test_the_queue_page_renders(monkeypatch):
+    app = run_page(WORK_PAGES[2], monkeypatch, WorkClient())
+
+    assert not app.exception
+    assert app.header[0].value == "Investigation queue"
+    assert app.table
+
+
+def test_the_queue_page_updates_a_status(monkeypatch):
+    app = run_page(WORK_PAGES[2], monkeypatch, WorkClient())
+    # 0 is the status filter, 1 the investigation, 2 the new status.
+    app.selectbox[2].set_value("resolved")
+    app.button[0].click().run()
+
+    assert not app.exception
+    assert any("resolved" in message.value for message in app.success)
+
+
+def test_an_unapproved_model_message_is_shown_not_raised(monkeypatch):
+    fake = WorkClient(
+        fail_with=ApiError(409, "no_production_model", "no model is approved; train one first")
+    )
+
+    app = run_page(WORK_PAGES[1], monkeypatch, fake)
+    app.button[0].click().run()
+
+    assert not app.exception
+    assert any("no model is approved" in error.value for error in app.error)
+
+
+def test_an_invalid_status_names_the_field(monkeypatch):
+    fake = WorkClient(fail_with=ApiError(422, "invalid_status", "bad status", "status"))
+
+    app = run_page(WORK_PAGES[2], monkeypatch, fake)
+
+    assert not app.exception
+    assert any("field: status" in caption.value for caption in app.caption)
+
+
+def test_approving_from_the_page_calls_the_api(monkeypatch):
+    fake = WorkClient()
+    app = run_page(WORK_PAGES[0], monkeypatch, fake)
+    app.button[1].click().run()
+
+    assert not app.exception
+    assert ("approve_model", 1) in fake.calls
+    assert any("production" in message.value for message in app.success)
+
+
+def test_the_queue_filter_is_sent_to_the_api(monkeypatch):
+    fake = WorkClient()
+    app = run_page(WORK_PAGES[2], monkeypatch, fake)
+    app.selectbox[0].set_value("resolved").run()
+
+    assert ("list_investigations", "resolved") in fake.calls
+
+
+def test_the_queue_update_is_sent_with_the_new_status(monkeypatch):
+    fake = WorkClient()
+    app = run_page(WORK_PAGES[2], monkeypatch, fake)
+    app.selectbox[2].set_value("escalated")
+    app.button[0].click().run()
+
+    assert ("update_investigation", 1, "escalated") in fake.calls

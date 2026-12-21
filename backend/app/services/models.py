@@ -75,6 +75,7 @@ def train(session, dataset_id, algorithm="xgboost", seed=7, artifact_dir=None, s
             model_version_id=record.id,
             split=f"GroupKFold({results['folds']}) on hashed patient",
             macro_f1=chosen["mean_macro_f1"],
+            baseline_macro_f1=results["baseline"]["macro_f1"],
             per_class_json=json.dumps(chosen["last_fold"]["per_class_recall"]),
             confusion_json=json.dumps(chosen["last_fold"]["confusion"]),
         )

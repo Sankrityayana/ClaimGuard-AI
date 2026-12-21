@@ -502,7 +502,10 @@ def test_training_stores_a_version_an_evaluation_and_an_artifact(session, tmp_pa
     assert version.version == 1
     assert Path(version.artifact_path).exists()
     assert len(version.artifact_sha256) == 64
-    assert session.query(ModelEvaluation).count() == 1
+    evaluation = session.query(ModelEvaluation).one()
+    # The floor is stored beside the score, so a page can show both without recomputing.
+    assert evaluation.baseline_macro_f1 is not None
+    assert 0.0 <= evaluation.baseline_macro_f1 <= 1.0
     assert results["models"]["xgboost"]["mean_macro_f1"] >= 0
 
 

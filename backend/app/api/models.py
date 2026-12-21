@@ -42,6 +42,7 @@ def metrics(model_id: int, session: Session = Depends(get_session)):
         model_id=version.id,
         split=evaluation.split,
         macro_f1=evaluation.macro_f1,
+        baseline_macro_f1=evaluation.baseline_macro_f1,
         per_class=json.loads(evaluation.per_class_json),
         confusion=json.loads(evaluation.confusion_json),
     )

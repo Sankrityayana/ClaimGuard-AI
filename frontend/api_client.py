@@ -72,6 +72,45 @@ class ApiClient:
     def overview(self, dataset_id):
         return self._request("GET", "/api/v1/analytics/overview", params={"dataset_id": dataset_id})
 
+    def train_model(self, dataset_id, algorithm="xgboost", seed=7):
+        return self._request(
+            "POST",
+            "/api/v1/models/train",
+            json={"dataset_id": dataset_id, "algorithm": algorithm, "seed": seed},
+        )
+
+    def list_models(self):
+        return self._request("GET", "/api/v1/models")
+
+    def model_metrics(self, model_id):
+        return self._request("GET", f"/api/v1/models/{model_id}/metrics")
+
+    def approve_model(self, model_id):
+        return self._request("POST", f"/api/v1/models/{model_id}/approve")
+
+    def classify(self, record_id, model_version_id=None):
+        return self._request(
+            "POST",
+            "/api/v1/classifications",
+            json={"record_id": record_id, "model_version_id": model_version_id},
+        )
+
+    def explanation(self, prediction_id):
+        return self._request("GET", f"/api/v1/classifications/{prediction_id}/explanation")
+
+    def list_investigations(self, status=None, limit=50):
+        params = {"limit": limit}
+        if status is not None:
+            params["status"] = status
+        return self._request("GET", "/api/v1/investigations", params=params)
+
+    def update_investigation(self, investigation_id, status, note=None, reviewer=None):
+        return self._request(
+            "PATCH",
+            f"/api/v1/investigations/{investigation_id}",
+            json={"status": status, "note": note, "reviewer": reviewer},
+        )
+
     def denials(self, dataset_id, dimension):
         return self._request(
             "GET",

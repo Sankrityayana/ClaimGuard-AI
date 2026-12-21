@@ -119,6 +119,8 @@ class ModelEvaluation(Base):
     )
     split: Mapped[str] = mapped_column(String(60))
     macro_f1: Mapped[float] = mapped_column(Float)
+    # Stored beside the score: a macro-F1 without its floor is a boast, not a measurement.
+    baseline_macro_f1: Mapped[float | None] = mapped_column(Float, nullable=True)
     per_class_json: Mapped[str] = mapped_column(Text, default="{}")
     confusion_json: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

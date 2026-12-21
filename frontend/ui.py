@@ -47,3 +47,27 @@ def attempt_upload(api, filename, content, sheet):
 
 def denial_rate(value):
     return "—" if value is None else f"{value * 100:.2f}%"
+
+
+def model_picker(label="Model"):
+    try:
+        versions = client().list_models()
+    except ApiError as error:
+        show_error(error)
+        return None
+    if not versions:
+        st.warning("No model yet — train one on the Model page.")
+        return None
+    labels = {
+        f"#{item['id']} {item['name']} v{item['version']} ({item['stage']})": item["id"]
+        for item in versions
+    }
+    return labels[st.selectbox(label, list(labels))]
+
+
+def contribution_rows(contributions):
+    # A bar chart needs a flat, signed series; the API returns {feature, contribution}.
+    return [
+        {"feature": row["feature"], "contribution": row["contribution"]}
+        for row in contributions
+    ]
