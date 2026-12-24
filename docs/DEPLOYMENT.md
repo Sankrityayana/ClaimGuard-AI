@@ -59,9 +59,9 @@ assume it is broken.
 
 | Verified in this repository | Verified by the person deploying |
 |---|---|
-| migrations compile to Postgres DDL | that Postgres accepts them |
-| the fresh-database upgrade path | the real upgrade on Supabase |
-| the app runs on SQLite in tests | the app against Supabase |
+| migrations applied on PostgreSQL 16.2 locally — up and back down | the same upgrade on Supabase, through the pooler with `sslmode=require` |
+| upload, train, classify, queue and export against that local PostgreSQL | the same flow on the hosted database |
+| the app starts under `uvicorn` and the UI under `streamlit run` | the deployed URLs answer |
 | the Dockerfile's shape, by reading it | that the image builds and runs |
 
 The Docker image has never been built here: no daemon was available.
