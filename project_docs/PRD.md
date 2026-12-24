@@ -45,14 +45,14 @@ are 98% empty), comparing providers (no such field), or showing a trend.
 | Processing | the same workbook produces the same dictionary bytes twice | `ml/tests/test_audit.py` |
 | Analytics | 2,263 denials in 132,758 rows (1.70%); 2,189 with an amount (1.65%); per-payer split reconciles | `ml/tests/test_summary.py` |
 | Associations | every association reported with its value; the strongest is Cramér's V 0.113 | `ml/tests/test_eda.py` |
-| ML | macro-F1 0.285 against a 0.031 majority baseline; no patient in two folds | `ml/tests/test_training.py` |
+| ML | macro-F1 0.270 on the app path (0.285 on the workbook frame) against a 0.031 majority baseline; no patient in two folds | `ml/tests/test_training.py` |
 | Explainability | contributions cover every feature and are signed (`ml/tests/test_explain.py`); they are additive with the model margin (`backend/tests/test_services_models.py`); unseen categories reported (`ml/tests/test_training.py`) | three test files |
 | Database | nine tables, five-value status constraint, one prediction per model and record | `backend/tests/test_database.py`, `test_migration_ddl.py` |
 | API | 18 routes plus `/health`, pagination caps, token on writes, and two error shapes — the application's `{"error": …}` and FastAPI's `{"detail": …}` | `backend/tests/test_api_datasets.py`, `test_services_models.py`, `test_docs_and_deploy.py` |
 | Security | CSV formula neutralising and log redaction (`test_hardening.py`), upload cap (`test_api_datasets.py`), artifact hash check (`test_services_models.py`), rate limit and startup refusal (`test_wiring.py`) | four test files |
 | Queue | one investigation per stored denial, scored from the config, updatable with a trail | `backend/tests/test_wiring.py` |
 | UI | the six pages render against a mocked API; the "no dataset yet" empty state exists in `frontend/ui.py` but no test covers it | `frontend/tests/test_pages.py` |
-| Suite | 338 tests pass on a clean checkout at this commit; CI green | `python -m pytest` |
+| Suite | 342 tests pass on a clean checkout at this commit; CI green | `python -m pytest` |
 
 ## Non-goals
 
@@ -64,7 +64,7 @@ advice, no authentication, no Kubernetes, no microservices, no distributed train
 | Open | Who |
 |---|---|
 | the live demo URL — README still says "not deployed yet" | the owner: Supabase, a Docker host, Streamlit Cloud, per `docs/DEPLOYMENT.md` |
-| PostgreSQL-specific behaviour (DDL check passes, but no server was available to run against) | the owner |
+| PostgreSQL 16.2 run — migrations up and down, upload, train, classify, queue, export | verified locally; still to run against the hosted database |
 | MLflow tracking and registry — not implemented, no code and no setting | a later step |
 
 ## Definition of done

@@ -316,3 +316,44 @@ def test_training_on_one_class_is_refused_with_a_reason(client):
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "one_class_only"
+
+
+def test_a_blank_cell_is_stored_as_null_not_the_word_nan():
+    # pandas gives NaN for a blank, and str(NaN) is "nan": 1,646 of 2,263 modifiers were
+    # stored as the word before this was fixed.
+    from app.services.persistence import _text
+
+    assert _text(float("nan")) is None
+    assert _text(None) is None
+    assert _text("   ") is None
+    assert _text("26") == "26"
+
+
+def test_an_upload_with_a_blank_modifier_stores_null(client, engine):
+    from app.database.models import DenialRecord
+
+    rows = []
+    for i in range(4):
+        rows.append({
+            "State": "KA", "Patient Number": f"SYN{i}",
+            "Denial Category": "Bundled" if i % 2 == 0 else "",
+            "Denial Count": 1 if i % 2 == 0 else 0,
+            "Denial Amount": 120.0 if i % 2 == 0 else 0.0,
+            "Payer Name": "Medicare" if i % 2 == 0 else "Commercial",
+            "Units": 1, "CPT Modifier": "",
+            **{name: f"v{i}" for name in COLUMNS if name not in {
+                "State", "Patient Number", "Denial Category", "Denial Count", "Denial Amount",
+                "Payer Name", "Units", "CPT Modifier"}},
+        })
+    buffer = io.StringIO()
+    pd.DataFrame(rows).to_csv(buffer, index=False)
+
+    client.post(
+        "/api/v1/datasets/upload",
+        files={"file": ("blank-mod.csv", buffer.getvalue().encode(), "text/csv")},
+    )
+
+    with Session(engine) as session:
+        modifiers = {row.cpt_modifier for row in session.query(DenialRecord).all()}
+
+    assert modifiers == {None}

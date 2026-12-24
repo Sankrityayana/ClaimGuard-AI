@@ -119,9 +119,12 @@ A 500 from an unexpected exception used to arrive without CORS headers, because 
 `ServerErrorMiddleware` sits outside `CORSMiddleware`. `CatchUnexpected` now handles it
 inside the stack, so the error body and the headers both reach a browser.
 
-## What cannot be verified here
+## What was verified, and where
 
-No PostgreSQL server, no Docker daemon and no Streamlit render exist in the build sandbox.
-The schema, migrations and queries are tested against SQLite and a generated DDL check; the
-Postgres run, the containers and the deployed pages are verified by the owner. Every phase
-report states which side of that line each result came from.
+| Layer | How it was checked |
+|---|---|
+| schema, queries, migrations | SQLite in the tests, a generated DDL check in CI, and — on a local PostgreSQL 16.2 server — `alembic upgrade head` and `downgrade base`, then upload, train, approve, classify, queue, export end to end |
+| over-long values | PostgreSQL rejects a 40-character `pos` with `value too long for type character varying(10)`; validation now returns 422 before the insert |
+| API | `TestClient` and a real `uvicorn` process |
+| Streamlit app | starts and serves under `streamlit run`; the six pages are exercised with Streamlit's `AppTest` in `frontend/tests/test_pages.py`, not viewed in a browser |
+| Docker, compose, the live deployment | not run here — the owner runs them; `docs/DEPLOYMENT.md` has the steps |

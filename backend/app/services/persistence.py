@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 
 from sqlalchemy import delete, func, select
 
@@ -16,6 +17,17 @@ from ml.data.dictionary import target_column
 
 # Only denied lines are stored. The full ledger is 132k rows of analytics that the summary
 # already captures; the queue and the classifier need the denials, not the ledger.
+
+
+def _text(value):
+    # pandas gives NaN for a blank cell and str(NaN) is "nan", so a missing modifier was
+    # being stored as the word. Blank means NULL.
+    if value is None:
+        return None
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 def file_hash(content):
@@ -107,10 +119,10 @@ def store_upload(session, filename, sheet, content, report, summary, eda, denied
                 pos=str(row["Medicare POS Number"]),
                 location=str(row["Location Name"]),
                 cpt_code=str(row["Cpt Code"]),
-                cpt_modifier=None if row["CPT Modifier"] is None else str(row["CPT Modifier"]),
+                cpt_modifier=_text(row["CPT Modifier"]),
                 units=int(row["Units"]),
                 denied_amount=float(row["Denial Amount"]),
-                denial_category=None if row[target_column()] is None else str(row[target_column()]),
+                denial_category=_text(row[target_column()]),
             )
         )
 

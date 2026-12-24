@@ -25,7 +25,7 @@ def test_the_readme_and_the_model_card_agree_on_the_score():
     readme = read("README.md")
     card = read("project_docs/MODEL_CARD.md")
 
-    for pattern in (r"0\.285", r"0\.031", r"0\.254"):
+    for pattern in (r"0\.270", r"0\.031", r"0\.239"):
         assert re.search(pattern, readme), pattern
         assert re.search(pattern, card), pattern
 
@@ -159,7 +159,7 @@ def test_api_doc_lists_every_route():
 
 def test_prd_quotes_the_numbers_the_readme_quotes():
     prd = read("project_docs/PRD.md")
-    for figure in ("132,758", "2,263", "0.285", "0.031"):
+    for figure in ("132,758", "2,263", "0.270", "0.031"):
         assert figure in prd, figure
 
 

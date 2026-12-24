@@ -27,10 +27,13 @@ its denial category, and work the resulting queue.
 | Denied lines | 2,263 (1.70%) |
 | Denied by amount | 2,189 (1.65%) |
 | Majority-class baseline, macro-F1 | 0.031 |
-| Approved model, macro-F1 | **0.285** |
+| Approved model, macro-F1 | **0.270** |
 | Split | GroupKFold on a hashed patient key, so no patient is in two folds |
 
-The classifier clears the floor by 0.254 macro-F1 and is still weak. Seven administrative
+The classifier clears the floor by 0.239 macro-F1 and is still weak. Run the same pipeline
+directly on the workbook frame (`train_all` on the labelled rows) and it scores 0.285 — the
+app trains from stored records whose group key is the hashed patient id, which changes the
+fold assignment. Seven administrative
 features explain a category only partly, and the strongest association in the file is 0.113
 Cramér's V. That is the result; it is not dressed up.
 

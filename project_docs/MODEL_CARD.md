@@ -24,14 +24,20 @@ columns: payer, facility type, place of service, location, CPT code, modifier an
 
 | Measure | Value |
 |---|---|
-| Macro-F1, approved model (XGBoost) | **0.285** |
+| Macro-F1, approved model (XGBoost) | **0.270** |
 | Majority-class baseline | 0.031 |
-| Gap | +0.254 |
+| Gap | +0.239 |
 | Split | GroupKFold(5) on a hashed patient key |
 | Rows | 2,263 labelled denials, 15 categories |
 
-The expected range below was 0.30–0.55. The result is **0.285, just below it**, and that miss
-stays on the record rather than being rounded into the range.
+The expected range below was 0.30–0.55. The result is **0.270, below it**, and that miss stays
+on the record rather than being rounded into the range.
+
+Measured on the path the app takes — training from the stored records, grouped on the hashed
+patient id — the four candidates score: forest **0.296**, xgboost **0.270**, logistic 0.220,
+tree 0.114. Run directly on the workbook frame (`train_all` on the labelled rows, groups as
+the raw patient number) the same pipeline gives forest 0.285, xgboost 0.285. The two paths
+differ only in the group label, which changes the fold assignment by about 0.015.
 
 ## Expected performance, recorded in advance
 
@@ -60,10 +66,11 @@ If a model lands outside this range, the difference is reported rather than expl
 
 ## Which model is approved, and why
 
-Forest and XGBoost tie on mean macro-F1 at 0.285. **XGBoost is approved**, for a measured
-reason rather than a preference: `shap.TreeExplainer` fails its additivity check on the
-RandomForest in this shap/sklearn combination, so the forest's explanations cannot be
-verified as exact. XGBoost explains 200 rows in 0.3 seconds with additivity holding.
+On the app path the forest scores higher than XGBoost (0.296 against 0.270), and **XGBoost is
+still the approved model**, for a measured reason rather than a preference:
+`shap.TreeExplainer` fails its additivity check on the RandomForest in this shap/sklearn
+combination, so the forest's explanations cannot be verified as exact. XGBoost explains 200
+rows in 0.3 seconds with additivity holding.
 
 An unexplainable model is not approvable in a project whose fourth module is explainability.
 

@@ -30,6 +30,18 @@ STRING_LIMITS = {
 }
 INT32_MAX = 2_147_483_647
 
+# Stored in NOT NULL columns, so a blank would become a database error or the word "nan".
+REQUIRED_TEXT = (
+    # The identifier is hashed into the split's group key: a blank would group every such
+    # row together under hash("nan").
+    "Patient Number",
+    "Payer Name",
+    "(Non)Facility",
+    "Medicare POS Number",
+    "Location Name",
+    "Cpt Code",
+)
+
 
 class ValidationError(Exception):
     # The file is unusable as supplied; the message names what to fix.
@@ -71,6 +83,10 @@ def _check_storable(frame):
             raise ValidationError(
                 f"{column} at row {row} is {int(over.iloc[0])} characters; the limit is {limit}"
             )
+
+    for column in REQUIRED_TEXT:
+        if _blank(frame[column]).any():
+            raise ValidationError(f"{column} is missing on some rows")
 
     for column in ("Units", "Denial Count"):
         if _not_a_number(frame, column).any():

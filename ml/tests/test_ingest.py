@@ -260,3 +260,20 @@ def test_an_infinite_denial_amount_is_refused():
 
     with pytest.raises(ValidationError, match="not a finite number"):
         validate(pd.DataFrame(data))
+
+
+def test_a_blank_required_text_field_is_refused():
+    # These columns are NOT NULL in the database; a blank would become "nan" or a 500.
+    data = frame()
+    data["Payer Name"] = [""] + list(data["Payer Name"])[1:]
+
+    with pytest.raises(ValidationError, match="Payer Name is missing"):
+        validate(pd.DataFrame(data))
+
+
+def test_a_blank_patient_number_is_refused():
+    data = frame()
+    data["Patient Number"] = [None] + list(data["Patient Number"])[1:]
+
+    with pytest.raises(ValidationError, match="Patient Number is missing"):
+        validate(pd.DataFrame(data))
