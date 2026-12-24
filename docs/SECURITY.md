@@ -28,9 +28,10 @@ gone by design.
 
 ## Logging
 
-A redaction filter sits on the log handler, not at each call site, so a logger created later
-is still filtered. It replaces registered values, CPT-like codes (`9\d{4}`) and
-`SYN`-prefixed identifiers.
+`core/logging.py` holds a redaction filter that replaces registered values, CPT-like codes
+(`9\d{4}`) and `SYN`-prefixed identifiers. It is installed on the root logger by the app
+lifespan at startup, so a logger created later is filtered too. The application writes no
+log records of its own; the request log comes from uvicorn and is not filtered.
 
 It is a safety net, not a guarantee. The rule is still: do not log a row.
 
@@ -46,7 +47,8 @@ apostrophe, so a spreadsheet treats them as text rather than a formula.
 
 ## Known gaps
 
-- No rate limiting beyond the in-process limiter; it is per worker and resets on restart.
+- Rate limiting is in-process and per token: 5 writes a minute on every write route. It
+  resets on restart and is not shared between workers.
 - No audit log of who read what. Reads are unauthenticated by design.
 - The demo runs on free tiers that sleep; that is availability, not security, but it is
   written down so nobody mistakes a cold start for an outage.

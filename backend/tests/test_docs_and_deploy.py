@@ -137,3 +137,98 @@ def test_the_deployment_doc_admits_the_cold_start():
 @pytest.mark.parametrize("path", ["docs/SECURITY.md", "docs/DEPLOYMENT.md", "README.md"])
 def test_documents_are_not_empty(path):
     assert len(read(path)) > 500
+
+
+def test_database_doc_lists_every_table():
+    # A schema doc that misses a table, or names one that no longer exists, is the doc that
+    # gets read instead of the migration.
+    from app.database.models import Base
+
+    # Only the table section: the constraints section uses the same first column.
+    section = read("project_docs/DATABASE.md").split("## Tables")[1].split("## Relationships")[0]
+    documented = set(re.findall(r"^\| `([a-z_]+)` \|", section, re.M))
+    assert documented == set(Base.metadata.tables)
+
+
+def test_api_doc_lists_every_route():
+    from app.main import create_app
+
+    documented = set(re.findall(r"`(/api/v1/[^`]+|/health)`", read("project_docs/API.md")))
+    assert documented == set(create_app().openapi()["paths"])
+
+
+def test_prd_quotes_the_numbers_the_readme_quotes():
+    prd = read("project_docs/PRD.md")
+    for figure in ("132,758", "2,263", "0.285", "0.031"):
+        assert figure in prd, figure
+
+
+def test_architecture_doc_names_every_layer():
+    text = read("project_docs/ARCHITECTURE.md")
+    for path in (
+        "frontend/pages/",
+        "backend/app/api/",
+        "backend/app/services/",
+        "backend/app/database/",
+        "ml/",
+    ):
+        assert path in text, path
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "project_docs/PRD.md",
+        "project_docs/ARCHITECTURE.md",
+        "project_docs/DATABASE.md",
+        "project_docs/API.md",
+    ],
+)
+def test_each_project_doc_exists_and_is_not_a_stub(path):
+    assert len(read(path)) > 1500
+
+
+def test_api_doc_lists_every_error_code():
+    # The error table is the contract a client parses; a code missing from it is a code the
+    # client will not handle.
+    source = "".join(
+        path.read_text() for path in (ROOT / "backend" / "app").rglob("*.py")
+    )
+    codes = set(re.findall(r'ApiError\(\s*\d+,\s*"([a-z_]+)"', source, re.S))
+    doc = read("project_docs/API.md")
+    missing = sorted(code for code in codes if f"`{code}`" not in doc)
+
+    assert codes
+    assert missing == []
+
+
+def test_the_documented_error_shapes_match_the_app(monkeypatch):
+    # Two shapes exist: the application's and FastAPI's own. The doc says so, and this keeps
+    # it true if either changes.
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/x")
+    monkeypatch.setenv("API_TOKEN", "test-token-long-enough")
+    monkeypatch.setenv("CORS_ORIGINS", '["http://localhost:8501"]')
+    client = TestClient(create_app(), raise_server_exceptions=False)
+    validation = client.get("/api/v1/datasets?limit=abc")
+    missing_route = client.get("/api/v1/does-not-exist")
+
+    assert validation.status_code == 422 and "detail" in validation.json()
+    assert missing_route.status_code == 404 and "detail" in missing_route.json()
+    assert '"detail"' in read("project_docs/API.md")
+
+
+def test_services_do_not_import_the_web_layer():
+    # The architecture doc says a service never knows about HTTP; this is the half of that
+    # claim the code actually keeps.
+    offenders = []
+
+    for path in (ROOT / "backend" / "app" / "services").glob("*.py"):
+        text = path.read_text()
+        if re.search(r"^\s*(from|import)\s+(fastapi|starlette)", text, re.M):
+            offenders.append(path.name)
+
+    assert offenders == []
