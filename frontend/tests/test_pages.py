@@ -466,3 +466,31 @@ def test_the_breakdown_page_names_what_the_rate_means(monkeypatch):
     app = run_page(PAGES[2], monkeypatch, FakeClient())
 
     assert any("denial rate" in caption.value for caption in app.caption)
+
+
+def test_a_page_imports_without_the_repository_root_on_sys_path():
+    # Streamlit Cloud puts the main script's folder on sys.path, not the repository root; the
+    # pages import `frontend.*`, so they failed there with ModuleNotFoundError.
+    import subprocess
+    import sys
+    import textwrap
+
+    script = textwrap.dedent(
+        f"""
+        import os, sys
+        os.chdir("/")
+        root = {str(ROOT)!r}
+        sys.path = [root + "/frontend"] + [
+            p for p in sys.path if p not in ("", ".") and os.path.realpath(p) != root
+        ]
+        from streamlit.testing.v1 import AppTest
+        at = AppTest.from_file(root + "/frontend/pages/1_Upload.py", default_timeout=30)
+        at.run()
+        print("EXC", bool(at.exception))
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=180
+    )
+
+    assert "EXC False" in result.stdout, result.stdout[-400:] + result.stderr[-400:]

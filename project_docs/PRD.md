@@ -52,7 +52,7 @@ are 98% empty), comparing providers (no such field), or showing a trend.
 | Security | CSV formula neutralising and log redaction (`test_hardening.py`), upload cap (`test_api_datasets.py`), artifact hash check (`test_services_models.py`), rate limit and startup refusal (`test_wiring.py`) | four test files |
 | Queue | one investigation per stored denial, scored from the config, updatable with a trail | `backend/tests/test_wiring.py` |
 | UI | the six pages render against a mocked API; the "no dataset yet" empty state exists in `frontend/ui.py` but no test covers it | `frontend/tests/test_pages.py` |
-| Suite | 345 tests pass on a clean checkout at this commit; CI green | `python -m pytest` |
+| Suite | 346 tests pass on a clean checkout at this commit; CI green | `python -m pytest` |
 
 ## Non-goals
 

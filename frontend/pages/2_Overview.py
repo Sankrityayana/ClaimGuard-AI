@@ -1,7 +1,18 @@
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-from frontend.ui import client, dataset_picker, denial_rate, show_error
-from frontend.view import format_summary
+# Streamlit Cloud puts the main script's folder on sys.path, not the repository root, so the
+# frontend package is not importable there without this.
+ROOT = Path(__file__).resolve().parents[2]
+# Guarded: Streamlit re-runs the page on every interaction and an unguarded insert would
+# append a duplicate entry each time.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from frontend.ui import client, dataset_picker, denial_rate, show_error  # noqa: E402
+from frontend.view import format_summary  # noqa: E402
 
 st.header("Denial overview")
 
