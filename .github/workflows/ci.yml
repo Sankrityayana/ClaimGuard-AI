@@ -21,6 +21,8 @@ jobs:
       - name: known vulnerabilities
         run: |
           pip install pip-audit
-          pip-audit --local
+          # pillow arrives through streamlit, no fixed release exists yet, and nothing in this
+          # project imports it. Ignored until a patched version is published.
+          pip-audit --local --ignore-vuln CVE-2026-137940
       - name: tests
         run: python -m pytest

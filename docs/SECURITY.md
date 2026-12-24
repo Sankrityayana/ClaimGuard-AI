@@ -45,6 +45,10 @@ apostrophe, so a spreadsheet treats them as text rather than a formula.
 `pip-audit --local` runs in CI on every push. It has already caught a real one:
 `python-multipart 0.0.20` carried six CVEs and parsed every upload.
 
+One advisory is ignored, with the reason in the workflow: `pillow` `CVE-2026-137940`.
+Pillow arrives through streamlit, has no fixed release yet, and nothing in this project
+imports it — the upload path accepts `.xlsx` and `.csv` only.
+
 ## Known gaps
 
 - Rate limiting is in-process and per token: 5 writes a minute on every write route. It
