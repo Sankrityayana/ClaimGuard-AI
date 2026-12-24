@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.core.security import require_token
+from app.core.security import rate_limit, require_token
 from app.database.deps import get_session
 from app.schemas.model import MetricsOut, ModelOut, TrainIn
 from app.services import models as service
@@ -20,7 +20,11 @@ def _out(version):
     )
 
 
-@router.post("/train", response_model=ModelOut, dependencies=[Depends(require_token)])
+@router.post(
+    "/train",
+    response_model=ModelOut,
+    dependencies=[Depends(require_token), Depends(rate_limit)],
+)
 def train(payload: TrainIn, session: Session = Depends(get_session)):
     version, _results = service.train(
         session, payload.dataset_id, algorithm=payload.algorithm, seed=payload.seed
@@ -48,6 +52,10 @@ def metrics(model_id: int, session: Session = Depends(get_session)):
     )
 
 
-@router.post("/{model_id}/approve", response_model=ModelOut, dependencies=[Depends(require_token)])
+@router.post(
+    "/{model_id}/approve",
+    response_model=ModelOut,
+    dependencies=[Depends(require_token), Depends(rate_limit)],
+)
 def approve(model_id: int, session: Session = Depends(get_session)):
     return _out(service.approve(session, model_id))

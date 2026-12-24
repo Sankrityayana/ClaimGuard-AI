@@ -1,5 +1,4 @@
 from functools import lru_cache
-from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,15 +9,10 @@ class Settings(BaseSettings):
     # can carry variables other tools need.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    app_env: str = "development"
     database_url: str
     api_token: str
     # No default: an empty list is a misconfiguration, not a safe fallback.
     cors_origins: list[str]
-    mlflow_tracking_uri: str = "file:./mlruns"
-    artifact_dir: Path = Path("ml/artifacts")
-    max_upload_mb: int = 50
-    log_level: str = "INFO"
 
     @field_validator("database_url")
     @classmethod

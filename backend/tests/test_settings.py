@@ -17,9 +17,6 @@ def make(**overrides):
 def test_valid_settings_load_with_defaults():
     settings = make()
 
-    assert settings.app_env == "development"
-    assert settings.mlflow_tracking_uri == "file:./mlruns"
-    assert settings.max_upload_mb == 50
     assert settings.cors_origins == ORIGINS
 
 
@@ -63,10 +60,6 @@ def test_an_empty_origin_list_is_rejected():
 def test_a_short_token_is_rejected():
     with pytest.raises(ValidationError, match="at least 16 characters"):
         make(api_token="short")
-
-
-def test_upload_limit_can_be_overridden():
-    assert make(max_upload_mb="10").max_upload_mb == 10
 
 
 def test_get_settings_is_cached(monkeypatch):

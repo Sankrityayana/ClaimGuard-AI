@@ -146,16 +146,15 @@ def test_the_amount_is_capped_so_one_denial_cannot_dominate():
     )
 
 
-def test_an_investigation_is_created_once_per_record(session):
+def test_a_new_investigation_starts_pending_with_the_config_score(session):
     seed(session)
     config = queue_service.load_config(CONFIG)
     record = session.query(DenialRecord).first()
 
-    first = queue_service.ensure_investigation(session, record, config)
-    second = queue_service.ensure_investigation(session, record, config)
+    row = queue_service.new_investigation(record, config)
 
-    assert first.id == second.id
-    assert session.query(Investigation).count() == 1
+    assert row.status == "pending"
+    assert row.priority_score == queue_service.priority_score(record, config)
 
 
 def test_a_status_change_writes_an_event_with_the_previous_status(session):
@@ -190,23 +189,12 @@ def test_the_queue_is_ordered_by_priority(session):
     seed(session)
     config = queue_service.load_config(CONFIG)
     for record in session.query(DenialRecord).all():
-        queue_service.ensure_investigation(session, record, config)
+        session.add(queue_service.new_investigation(record, config))
+    session.commit()
 
     scores = [row.priority_score for row in queue_service.list_queue(session, limit=100)]
 
     assert scores == sorted(scores, reverse=True)
-
-
-def test_rescoring_updates_every_investigation(session):
-    seed(session)
-    config = queue_service.load_config(CONFIG)
-    for record in session.query(DenialRecord).all():
-        queue_service.ensure_investigation(session, record, config)
-    config["weights"]["payer"] = 0.0
-
-    updated = queue_service.rescore_all(session, config)
-
-    assert updated == session.query(Investigation).count()
 
 
 def test_classifying_without_a_production_model_is_refused(session, tmp_path):

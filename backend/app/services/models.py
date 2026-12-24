@@ -11,7 +11,19 @@ from app.database.models import Dataset, DenialRecord, ModelEvaluation, ModelVer
 from ml.data.dictionary import target_column
 from ml.training.train import train_all
 
-ARTIFACT_DIR = Path("ml/artifacts")
+# Anchored to the repository, not the working directory: an artifact path stored as
+# "ml/artifacts/x.joblib" has to resolve the same way from any directory.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+ARTIFACT_DIR = REPO_ROOT / "ml" / "artifacts"
+
+
+def _stored_path(path):
+    # Relative when it lives in the repository so the row survives a different checkout
+    # location; absolute only when a caller redirected the directory.
+    try:
+        return Path(path).resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def _sha256(path):
@@ -97,7 +109,7 @@ def train(session, dataset_id, algorithm="xgboost", seed=7, artifact_dir=None):
         version=next_version,
         algorithm=algorithm,
         params_json=json.dumps({"seed": seed, "folds": results["folds"]}),
-        artifact_path=str(path),
+        artifact_path=_stored_path(path),
         artifact_sha256=_sha256(path),
         feature_schema_json=json.dumps(results["features"]),
     )
@@ -160,6 +172,8 @@ def production_model(session):
 
 def load_artifact(version):
     path = Path(version.artifact_path)
+    if not path.is_absolute():
+        path = REPO_ROOT / path
     if not path.exists():
         raise ApiError(409, "artifact_missing", f"artifact for model {version.id} is not on disk")
     if _sha256(path) != version.artifact_sha256:

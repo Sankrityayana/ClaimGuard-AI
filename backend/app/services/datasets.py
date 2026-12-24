@@ -25,9 +25,14 @@ def read_upload(filename, content, sheet="Flat Data"):
         raise UploadError("the uploaded file is empty")
 
     buffer = io.BytesIO(content)
-    if suffix == ".csv":
-        return pd.read_csv(buffer)
-    return pd.read_excel(buffer, sheet_name=sheet)
+    try:
+        if suffix == ".csv":
+            return pd.read_csv(buffer)
+        return pd.read_excel(buffer, sheet_name=sheet)
+    except Exception as exc:
+        # pandas raises several unrelated types for a file it cannot parse or a sheet it
+        # cannot find; to the caller they all mean the same thing, and a 500 is not it.
+        raise UploadError(f"could not read {suffix} file: {exc}") from exc
 
 
 def analyse_upload(filename, content, sheet="Flat Data"):

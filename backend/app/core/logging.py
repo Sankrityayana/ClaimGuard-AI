@@ -39,7 +39,10 @@ def install(logger=None):
     # must remember to add is one you will forget.
     target = logger or logging.getLogger()
     for handler in target.handlers or [logging.StreamHandler()]:
-        handler.addFilter(RedactionFilter())
+        # Idempotent: the lifespan runs once per app start, and a reload in the same process
+        # would otherwise stack a filter per start.
+        if not any(isinstance(existing, RedactionFilter) for existing in handler.filters):
+            handler.addFilter(RedactionFilter())
         if handler not in target.handlers:
             target.addHandler(handler)
     if not target.handlers:

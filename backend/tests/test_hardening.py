@@ -4,11 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.errors import ApiError
 from app.core.limits import RateLimiter
 from app.core.logging import REDACTED, install, redact, register_sensitive
 from app.core.security import require_token
-from app.core.startup import check_settings
 from app.database.deps import get_session
 from app.database.models import Dataset, DenialRecord, Investigation
 from app.database.session import create_all
@@ -115,32 +113,6 @@ def test_the_limiter_can_be_reset():
     limiter.reset("k")
 
     assert limiter.allow("k") is True
-
-
-def test_an_empty_cors_list_blocks_startup():
-    class Settings:
-        cors_origins = []
-        api_token = "a-token-long-enough"
-
-    with pytest.raises(ApiError, match="CORS_ORIGINS"):
-        check_settings(Settings())
-
-
-def test_a_short_token_blocks_startup():
-    class Settings:
-        cors_origins = ["http://localhost:8501"]
-        api_token = "short"
-
-    with pytest.raises(ApiError, match="at least 16"):
-        check_settings(Settings())
-
-
-def test_valid_settings_pass():
-    class Settings:
-        cors_origins = ["http://localhost:8501"]
-        api_token = "a-token-long-enough"
-
-    assert check_settings(Settings()) is True
 
 
 @pytest.fixture

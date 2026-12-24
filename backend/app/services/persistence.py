@@ -11,6 +11,7 @@ from app.database.models import (
     Investigation,
     Prediction,
 )
+from app.services import queue
 from ml.data.dictionary import target_column
 
 # Only denied lines are stored. The full ledger is 132k rows of analytics that the summary
@@ -90,8 +91,9 @@ def store_upload(session, filename, sheet, content, report, summary, eda, denied
         )
     )
 
+    records = []
     for row in denied_rows:
-        session.add(
+        records.append(
             DenialRecord(
                 dataset_id=dataset.id,
                 row_hash=hashlib.sha256(
@@ -112,6 +114,12 @@ def store_upload(session, filename, sheet, content, report, summary, eda, denied
             )
         )
 
+    session.add_all(records)
+    session.flush()
+    # The queue is filled at ingest: a denial is workable before any model exists.
+    config = queue.load_config()
+    for record in records:
+        session.add(queue.new_investigation(record, config))
     session.commit()
     return dataset
 

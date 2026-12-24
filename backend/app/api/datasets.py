@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
-from app.core.security import require_token
+from app.core.security import rate_limit, require_token
 from app.database.deps import get_session
 from app.database.models import Dataset, DenialRecord
 from app.schemas.dataset import DatasetList, DatasetOut, DenialRecordOut, QualityOut
@@ -15,7 +15,11 @@ router = APIRouter(prefix="/api/v1", tags=["datasets"])
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
-@router.post("/datasets/upload", response_model=DatasetOut, dependencies=[Depends(require_token)])
+@router.post(
+    "/datasets/upload",
+    response_model=DatasetOut,
+    dependencies=[Depends(require_token), Depends(rate_limit)],
+)
 def upload_dataset(
     file: UploadFile = File(...),
     sheet: str = Query(default="Flat Data"),

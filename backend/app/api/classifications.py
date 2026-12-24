@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import require_token
+from app.core.security import rate_limit, require_token
 from app.database.deps import get_session
 from app.database.models import Prediction
 from app.schemas.model import BatchIn, ClassifyIn, ExplanationOut, PredictionOut
@@ -23,12 +23,20 @@ def _out(prediction):
     )
 
 
-@router.post("", response_model=PredictionOut, dependencies=[Depends(require_token)])
+@router.post(
+    "",
+    response_model=PredictionOut,
+    dependencies=[Depends(require_token), Depends(rate_limit)],
+)
 def classify(payload: ClassifyIn, session: Session = Depends(get_session)):
     return _out(service.classify_one(session, payload.record_id, payload.model_version_id))
 
 
-@router.post("/batch", response_model=list[PredictionOut], dependencies=[Depends(require_token)])
+@router.post(
+    "/batch",
+    response_model=list[PredictionOut],
+    dependencies=[Depends(require_token), Depends(rate_limit)],
+)
 def classify_batch(payload: BatchIn, session: Session = Depends(get_session)):
     rows = service.classify_batch(session, payload.record_ids, payload.model_version_id)
     return [_out(row) for row in rows]

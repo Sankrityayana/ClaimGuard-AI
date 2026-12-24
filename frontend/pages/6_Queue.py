@@ -7,7 +7,8 @@ STATUSES = ["pending", "under_investigation", "resolved", "escalated", "closed"]
 st.header("Investigation queue")
 st.caption(
     "Ordered by priority score: denial amount, category severity and payer, weighted in "
-    "config/priority.yaml. Change the weights there and the order changes."
+    "config/priority.yaml. The score is computed when a file is uploaded, so changing the "
+    "weights affects the next upload, not the rows already queued."
 )
 
 status_filter = st.selectbox("Filter by status", ["all"] + STATUSES)

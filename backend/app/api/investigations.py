@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.security import require_token
+from app.core.security import rate_limit, require_token
 from app.database.deps import get_session
 from app.schemas.model import InvestigationOut, InvestigationUpdate
 from app.services import queue as service
@@ -32,7 +32,7 @@ def list_investigations(
 @router.patch(
     "/{investigation_id}",
     response_model=InvestigationOut,
-    dependencies=[Depends(require_token)],
+    dependencies=[Depends(require_token), Depends(rate_limit)],
 )
 def update(
     investigation_id: int,

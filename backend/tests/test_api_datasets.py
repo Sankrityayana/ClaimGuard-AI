@@ -429,3 +429,18 @@ def test_records_are_ordered_even_when_inserted_out_of_order(client, engine):
     ids = [row["id"] for row in client.get(f"/api/v1/datasets/{dataset_id}/records").json()]
 
     assert ids == [3, 9]
+
+
+def test_a_corrupt_workbook_is_a_422_not_a_500(client):
+    # A file named .xlsx that pandas cannot parse must be refused, not crash the handler.
+    response = upload(client, content=b"not a workbook")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_dataset"
+
+
+def test_an_unknown_sheet_is_named_in_the_error(client):
+    response = upload(client, sheet="No Such Sheet")
+
+    assert response.status_code == 422
+    assert "No Such Sheet" in response.json()["error"]["message"]

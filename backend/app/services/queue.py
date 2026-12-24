@@ -4,10 +4,12 @@ import yaml
 from sqlalchemy import select
 
 from app.core.errors import ApiError
-from app.database.models import DenialRecord, Investigation, InvestigationEvent
+from app.database.models import Investigation, InvestigationEvent
 from app.database.models import INVESTIGATION_STATUSES
 
-CONFIG_PATH = Path("config/priority.yaml")
+# Resolved from this file, not the working directory: the upload path calls load_config(),
+# and a server started from another directory would otherwise fail with a 500.
+CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "priority.yaml"
 
 
 def load_config(path=CONFIG_PATH):
@@ -31,34 +33,13 @@ def priority_score(record, config):
     return round(score, 4)
 
 
-def ensure_investigation(session, record, config):
-    # One investigation per denial record; created on first sight with its score.
-    existing = session.scalar(
-        select(Investigation).where(Investigation.denial_record_id == record.id)
-    )
-    if existing is not None:
-        return existing
-    investigation = Investigation(
+def new_investigation(record, config):
+    # The row itself, uncommitted, so a bulk insert can add many in one transaction.
+    return Investigation(
         denial_record_id=record.id,
         status="pending",
         priority_score=priority_score(record, config),
     )
-    session.add(investigation)
-    session.commit()
-    return investigation
-
-
-def rescore_all(session, config):
-    # Called after a config change, so the queue reflects the new weights.
-    updated = 0
-    for investigation in session.scalars(select(Investigation)):
-        record = session.get(DenialRecord, investigation.denial_record_id)
-        if record is None:
-            continue
-        investigation.priority_score = priority_score(record, config)
-        updated += 1
-    session.commit()
-    return updated
 
 
 def list_queue(session, status=None, limit=50, offset=0):
