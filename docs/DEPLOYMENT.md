@@ -42,11 +42,13 @@ that is acceptable for a demo and worth knowing.
 
 ## 3 — UI
 
-Point Streamlit Cloud at this repository, main file `frontend/app.py`, and set:
+Point Streamlit Cloud at this repository, main file `frontend/app.py`, and put these in the
+app's **Settings → Secrets** — Streamlit Cloud exposes them as `st.secrets`, not as
+environment variables, and `frontend/api_client.py` reads both:
 
-```
-API_BASE_URL      https://<your-api-host>
-API_TOKEN         the same token
+```toml
+API_BASE_URL = "https://<your-api-host>"
+API_TOKEN = "the same token"
 ```
 
 ## 4 — The cold start

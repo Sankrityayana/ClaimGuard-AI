@@ -132,9 +132,23 @@ class ApiClient:
         )
 
 
+def _setting(name, default=""):
+    # Streamlit Community Cloud keeps dashboard secrets in st.secrets, not in the environment,
+    # so the deployed app would otherwise call localhost. The environment still wins locally.
+    value = os.environ.get(name)
+    if value:
+        return value
+    try:
+        import streamlit as st
+
+        return st.secrets.get(name, default)
+    except Exception:
+        return default
+
+
 @lru_cache
 def get_client():
     return ApiClient(
-        base_url=os.environ.get("API_BASE_URL", "http://localhost:8000"),
-        token=os.environ.get("API_TOKEN", ""),
+        base_url=_setting("API_BASE_URL", "http://localhost:8000"),
+        token=_setting("API_TOKEN", ""),
     )

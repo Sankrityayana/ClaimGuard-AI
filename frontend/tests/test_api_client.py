@@ -156,3 +156,26 @@ def test_a_timeout_names_the_limit_that_applied(monkeypatch):
         ApiClient(BASE, "t", timeout=30).train_model(1)
 
     assert "300s" in caught.value.message
+
+
+def test_a_streamlit_secret_is_used_when_the_environment_is_empty(monkeypatch):
+    # Streamlit Cloud's dashboard secrets land in st.secrets, not os.environ.
+    import streamlit as st
+
+    from frontend.api_client import _setting
+
+    monkeypatch.delenv("API_BASE_URL", raising=False)
+    monkeypatch.setattr(st, "secrets", {"API_BASE_URL": "https://api.example"}, raising=False)
+
+    assert _setting("API_BASE_URL", "http://localhost:8000") == "https://api.example"
+
+
+def test_the_environment_wins_over_a_secret(monkeypatch):
+    import streamlit as st
+
+    from frontend.api_client import _setting
+
+    monkeypatch.setenv("API_BASE_URL", "http://localhost:9000")
+    monkeypatch.setattr(st, "secrets", {"API_BASE_URL": "https://api.example"}, raising=False)
+
+    assert _setting("API_BASE_URL") == "http://localhost:9000"
