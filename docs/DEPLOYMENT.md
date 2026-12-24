@@ -17,7 +17,9 @@ Create the Supabase project, then copy two connection strings from **Connect**:
 | `DATABASE_URL_DIRECT` | direct | 5432 |
 | `DATABASE_URL` | transaction pooler | 6543 |
 
-Prefix both with `postgresql+psycopg://` and append `?sslmode=require`. Then:
+Prefix both with `postgresql+psycopg://` and append `?sslmode=require`. They can go in the
+environment or in a `.env` in the repository root — alembic reads that file too, not only the
+app. Then:
 
 ```bash
 python -m alembic -c backend/alembic.ini upgrade head

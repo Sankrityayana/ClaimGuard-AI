@@ -366,3 +366,22 @@ def test_both_urls_have_a_local_default():
 
     assert app_url({}) == "sqlite:///./claimguard.db"
     assert migration_url({}) == "sqlite:///./claimguard.db"
+
+
+def test_the_env_file_is_read_for_migrations(tmp_path, monkeypatch):
+    # alembic runs outside the app, so it reads .env itself; a .env-only setup is what the
+    # deployment notes tell a person to use.
+    from app.database.urls import load_env_file
+
+    import os
+
+    # monkeypatch.delenv does not record a key that was already absent, so the value is
+    # removed by hand afterwards or it leaks into the settings tests.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("DATABASE_URL=postgresql://from-file\n")
+    try:
+        load_env_file(env_file)
+        assert os.environ["DATABASE_URL"] == "postgresql://from-file"
+    finally:
+        os.environ.pop("DATABASE_URL", None)

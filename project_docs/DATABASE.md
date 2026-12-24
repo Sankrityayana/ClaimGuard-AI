@@ -81,6 +81,10 @@ Alembic reads `DATABASE_URL_DIRECT` and falls back to `DATABASE_URL` when it is 
 application reads `DATABASE_URL` only. On a pooled host the migration goes to the direct
 connection on 5432 and the app uses the pooler.
 
+Both come from the environment or from a `.env` in the repository root — alembic loads that
+file itself, since it runs without the app. With neither set, alembic migrates the local
+sqlite default and says so on stderr.
+
 ## What is deliberately absent
 
 | Absent | Why |

@@ -79,6 +79,9 @@ cp .env.example .env    # fill in the three values
 docker compose up --build
 ```
 
+The four variables can live in a `.env` in the repository root instead of being exported —
+the app and alembic both read that file.
+
 `DATABASE_URL_DIRECT` is used only by Alembic. On a pooled host such as Supabase, migrations
 go to the direct connection on port 5432 and the application uses the pooler on 6543.
 
