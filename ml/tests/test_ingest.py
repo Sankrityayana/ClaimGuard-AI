@@ -184,3 +184,79 @@ def test_ingest_drops_rows_whose_label_is_a_space(tmp_path):
     loaded, _ = ingest(path)
 
     assert len(modelling_frame(loaded)) == 1
+
+
+def test_a_value_longer_than_the_column_is_refused():
+    # SQLite ignores VARCHAR lengths and Postgres enforces them; the upload must not let a
+    # value through that the column cannot hold.
+    data = frame()
+    data["Medicare POS Number"] = ["X" * 40] * len(data["Units"])
+
+    with pytest.raises(ValidationError, match="limit is 10"):
+        validate(pd.DataFrame(data))
+
+
+def test_fractional_units_are_refused():
+    data = frame()
+    data["Units"] = [1.5] * len(data["Units"])
+
+    with pytest.raises(ValidationError, match="fractional"):
+        validate(pd.DataFrame(data))
+
+
+def test_negative_and_overflowing_units_are_refused():
+    for bad in (-1, 3_000_000_000):
+        data = frame()
+        data["Units"] = [bad] * len(data["Units"])
+
+        with pytest.raises(ValidationError, match="between 0 and"):
+            validate(pd.DataFrame(data))
+
+
+def test_text_in_a_numeric_column_is_refused():
+    data = frame()
+    data["Units"] = ["abc"] * len(data["Units"])
+
+    with pytest.raises(ValidationError, match="not a number"):
+        validate(pd.DataFrame(data))
+
+
+def test_a_missing_denial_amount_is_refused():
+    data = frame()
+    data["Denial Amount"] = [None] * len(data["Units"])
+
+    with pytest.raises(ValidationError, match="missing on some rows"):
+        validate(pd.DataFrame(data))
+
+
+def test_a_missing_units_value_is_refused_with_its_own_message():
+    data = frame()
+    data["Units"] = [None] + list(data["Units"])[1:]
+
+    with pytest.raises(ValidationError, match="Units is missing"):
+        validate(pd.DataFrame(data))
+
+
+def test_a_missing_denial_count_is_refused():
+    # A blank count reads as "not denied" and would disappear from every total.
+    data = frame()
+    data["Denial Count"] = [None] + list(data["Denial Count"])[1:]
+
+    with pytest.raises(ValidationError, match="Denial Count is missing"):
+        validate(pd.DataFrame(data))
+
+
+def test_text_in_the_denial_amount_is_refused():
+    data = frame()
+    data["Denial Amount"] = ["abc"] * len(data["Units"])
+
+    with pytest.raises(ValidationError, match="not a number"):
+        validate(pd.DataFrame(data))
+
+
+def test_an_infinite_denial_amount_is_refused():
+    data = frame()
+    data["Denial Amount"] = [float("inf")] * len(data["Units"])
+
+    with pytest.raises(ValidationError, match="not a finite number"):
+        validate(pd.DataFrame(data))

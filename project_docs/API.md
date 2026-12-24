@@ -10,7 +10,7 @@ routes under `/api/v1` plus `/health`. Interactive docs at `/docs`.
 | Auth | `Authorization: Bearer <API_TOKEN>` on every write: upload, train, approve, classify, batch classify, status change. Reads are open. The token is a gate, not an identity |
 | Error shape | `{"error": {"code", "message", "field"}}` for every error the application raises. FastAPI's own request validation (422) and unknown routes (404) keep their default `{"detail": ...}` shape — see below |
 | Pagination | `limit` on `/datasets`, `/records`, `/classifications`, `/investigations` and both exports — default 50 except `/records` 200 and the exports 500; cap 500 except the exports 5000. `/datasets` also takes `offset`. `/models` returns every version unpaginated |
-| Upload limit | 50 MB per file, `xlsx` or `csv`; above that a 413 |
+| Upload limit | 50 MB per file, `xlsx` or `csv`; above that a 413. File name ≤ 255 and sheet ≤ 120 characters |
 | Batch limit | 500 record ids per call; above that a 422 `batch_too_large` |
 | Rate limit | 5 writes per minute per token on every write — upload, train, approve, classify, batch, status change; in-process; the sixth gets a 429 |
 | Scores | a classification `score`, not a calibrated probability |
@@ -79,11 +79,12 @@ Every code raised by the application, with its status. Asserted against the sour
 | 409 | `model_not_approved` | classification asked for a version that is not in `production` |
 | 409 | `no_production_model` | no model is approved yet |
 | 409 | `not_enough_labelled_rows` | too few labelled rows to train |
+| 409 | `one_class_only` | the dataset has a single denial category, so it cannot be split |
 | 413 | `file_too_large` | the upload exceeds 50 MB |
 | 429 | `rate_limited` | more than 5 writes a minute |
 | 422 | `batch_too_large` | more than 500 record ids |
 | 422 | `invalid_algorithm` | an algorithm outside the four supported |
-| 422 | `invalid_dataset` | the file could not be parsed, the sheet is missing, or a column is missing or unexpected; the message names it |
+| 422 | `invalid_dataset` | the file could not be parsed, the sheet is missing, a column is missing or unexpected, or a value is not storable — text in a numeric column, fractional or negative Units, a missing Denial Amount, a string longer than its column; the message names the column and row |
 | 422 | `invalid_dimension` | a breakdown dimension outside the four supported |
 | 422 | `invalid_status` | an investigation status outside the five allowed |
 | 500 | `internal_error` | unexpected failure; the message carries the exception type only |

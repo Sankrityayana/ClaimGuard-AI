@@ -289,3 +289,30 @@ def test_an_artifact_loads_from_another_working_directory(monkeypatch, tmp_path)
         assert models_service.load_artifact(version) == {"fitted": True}
     finally:
         path.unlink()
+
+
+def test_training_on_one_class_is_refused_with_a_reason(client):
+    rows = []
+    for i in range(120):
+        rows.append({
+            "State": "KA", "Patient Number": f"SYN{i}",
+            "Denial Category": "Bundled" if i % 2 == 0 else "",
+            "Denial Count": 1 if i % 2 == 0 else 0,
+            "Denial Amount": 120.0 if i % 2 == 0 else 0.0,
+            "Payer Name": "Medicare" if i % 2 == 0 else "Commercial", "Units": 1,
+            **{name: f"v{i}" for name in COLUMNS if name not in {
+                "State", "Patient Number", "Denial Category", "Denial Count",
+                "Denial Amount", "Payer Name", "Units"}},
+        })
+    buffer = io.StringIO()
+    pd.DataFrame(rows).to_csv(buffer, index=False)
+    upload = client.post(
+        "/api/v1/datasets/upload",
+        files={"file": ("one.csv", buffer.getvalue().encode(), "text/csv")},
+    )
+    dataset_id = upload.json()["id"]
+
+    response = client.post("/api/v1/models/train", json={"dataset_id": dataset_id})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "one_class_only"

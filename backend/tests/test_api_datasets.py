@@ -444,3 +444,24 @@ def test_an_unknown_sheet_is_named_in_the_error(client):
 
     assert response.status_code == 422
     assert "No Such Sheet" in response.json()["error"]["message"]
+
+
+def test_a_filename_longer_than_the_column_is_refused(client):
+    response = upload(client, filename="x" * 300 + ".xlsx")
+
+    assert response.status_code == 422
+    assert "255" in response.json()["error"]["message"]
+
+
+def test_a_sheet_name_longer_than_the_column_is_refused(client):
+    response = upload(client, sheet="s" * 200)
+
+    assert response.status_code == 422
+    assert "120" in response.json()["error"]["message"]
+
+
+def test_an_unknown_field_in_a_request_body_is_refused(client):
+    # A typo in a client payload should be a 422, not silently ignored.
+    response = client.patch("/api/v1/investigations/1", json={"status": "resolved", "bogus": 1})
+
+    assert response.status_code == 422

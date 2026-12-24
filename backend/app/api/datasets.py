@@ -25,6 +25,12 @@ def upload_dataset(
     sheet: str = Query(default="Flat Data"),
     session: Session = Depends(get_session),
 ):
+    # The columns are VARCHAR(255) and VARCHAR(120); refusing here beats a database error.
+    if len(file.filename or "") > 255:
+        raise ApiError(422, "invalid_dataset", "the file name is longer than 255 characters")
+    if len(sheet) > 120:
+        raise ApiError(422, "invalid_dataset", "the sheet name is longer than 120 characters")
+
     content = file.file.read()
     if len(content) > MAX_UPLOAD_BYTES:
         raise ApiError(413, "file_too_large", "the upload exceeds the 50 MB limit")

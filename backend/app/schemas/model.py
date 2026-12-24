@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class ModelOut(BaseModel):
@@ -20,17 +20,24 @@ class MetricsOut(BaseModel):
 
 
 class TrainIn(BaseModel):
+    # Unknown fields are refused: a typo in a client should not be silently ignored.
+    model_config = ConfigDict(extra="forbid")
+
     dataset_id: int
     algorithm: str = "xgboost"
     seed: int = 7
 
 
 class ClassifyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     record_id: int
     model_version_id: int | None = None
 
 
 class BatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     record_ids: list[int]
     model_version_id: int | None = None
 
@@ -62,6 +69,8 @@ class InvestigationOut(BaseModel):
 
 
 class InvestigationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: str
     note: str | None = None
     reviewer: str | None = None

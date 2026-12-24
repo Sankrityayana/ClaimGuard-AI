@@ -86,6 +86,14 @@ def train(session, dataset_id, algorithm="xgboost", seed=7, artifact_dir=None):
             "not_enough_labelled_rows",
             f"dataset {dataset_id} has {len(frame)} labelled rows; at least 50 are needed",
         )
+    # A single class cannot be split or scored: sklearn raises inside the fold loop and the
+    # caller would see a 500 instead of being told what is wrong with the dataset.
+    if frame[target_column()].nunique() < 2:
+        raise ApiError(
+            409,
+            "one_class_only",
+            f"dataset {dataset_id} has one denial category; at least two are needed to train",
+        )
     results = train_all(frame, seed=seed)
     chosen = results["models"][algorithm]
 

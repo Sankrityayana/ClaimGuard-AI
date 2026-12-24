@@ -41,7 +41,7 @@ are 98% empty), comparing providers (no such field), or showing a trend.
 | Area | Criterion | Where it is proven |
 |---|---|---|
 | Ingestion | a valid workbook is accepted; a missing or unexpected column is refused by name | `backend/tests/test_api_datasets.py` (through the API), `backend/tests/test_datasets_service.py` (the column checks) |
-| Validation | whitespace-only cells counted as missing; duplicates counted on the whole row | `ml/tests/test_ingest.py` |
+| Validation | whitespace-only cells counted as missing; duplicates counted on the whole row; values checked against the column limits the database enforces | `ml/tests/test_ingest.py` |
 | Processing | the same workbook produces the same dictionary bytes twice | `ml/tests/test_audit.py` |
 | Analytics | 2,263 denials in 132,758 rows (1.70%); 2,189 with an amount (1.65%); per-payer split reconciles | `ml/tests/test_summary.py` |
 | Associations | every association reported with its value; the strongest is Cramér's V 0.113 | `ml/tests/test_eda.py` |
@@ -52,7 +52,7 @@ are 98% empty), comparing providers (no such field), or showing a trend.
 | Security | CSV formula neutralising and log redaction (`test_hardening.py`), upload cap (`test_api_datasets.py`), artifact hash check (`test_services_models.py`), rate limit and startup refusal (`test_wiring.py`) | four test files |
 | Queue | one investigation per stored denial, scored from the config, updatable with a trail | `backend/tests/test_wiring.py` |
 | UI | the six pages render against a mocked API; the "no dataset yet" empty state exists in `frontend/ui.py` but no test covers it | `frontend/tests/test_pages.py` |
-| Suite | 325 tests pass on a clean checkout at this commit; CI green | `python -m pytest` |
+| Suite | 338 tests pass on a clean checkout at this commit; CI green | `python -m pytest` |
 
 ## Non-goals
 
