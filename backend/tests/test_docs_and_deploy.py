@@ -44,12 +44,12 @@ def test_the_readme_states_every_limit():
         assert limit in readme, limit
 
 
-def test_the_readme_does_not_claim_a_live_demo_yet():
-    # The line is replaced only after the URL has been loaded once; claiming it early is the
-    # kind of detail a reviewer checks by clicking.
+def test_the_readme_names_the_live_demo():
+    # The URL was loaded before it went in; the line no longer says "not deployed yet".
     readme = read("README.md")
 
-    assert "not deployed yet" in readme
+    assert "https://claim-guard-ai.streamlit.app" in readme
+    assert "not deployed yet" not in readme
 
 
 # Assembled at runtime so this file does not itself contain the strings it forbids.

@@ -63,8 +63,7 @@ advice, no authentication, no Kubernetes, no microservices, no distributed train
 
 | Open | Who |
 |---|---|
-| the live demo URL — README still says "not deployed yet" | the owner: Supabase, a Docker host, Streamlit Cloud, per `docs/DEPLOYMENT.md` |
-| PostgreSQL 16.2 run — migrations up and down, upload, train, classify, queue, export | verified locally; still to run against the hosted database |
+| hosted database — Supabase migrated to `0003 (head)`, the API runs against it | done |
 | MLflow tracking and registry — not implemented, no code and no setting | a later step |
 
 ## Definition of done

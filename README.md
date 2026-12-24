@@ -4,7 +4,7 @@ Denial analytics and category classification for a revenue-cycle team. Upload a 
 workbook, read where denials concentrate, train a classifier that labels a denied line with
 its denial category, and work the resulting queue.
 
-**Live demo:** not deployed yet. This line is replaced only after the URL has been loaded once.
+**Live demo:** https://claim-guard-ai.streamlit.app — the API behind it is https://claimguard-ai-8xlt.onrender.com. Both run on free tiers, so the first load may take 30 seconds.
 
 ---
 
