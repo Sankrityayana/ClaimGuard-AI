@@ -3,8 +3,12 @@ from functools import lru_cache
 
 import requests
 
-DEFAULT_TIMEOUT = 30
-# Training fits four models over every labelled row; 30s is a page-load budget, not this one.
+# A free host that has gone to sleep takes about 30-50s to answer the first request, so a
+# read that gives up at 30 fails on a cold start.
+DEFAULT_TIMEOUT = 60
+# Uploading parses an 18 MB workbook (~15s) and may hit a cold start first; training fits
+# four models over every labelled row. Neither fits in a page-load budget.
+UPLOAD_TIMEOUT = 300
 TRAIN_TIMEOUT = 300
 
 
@@ -68,6 +72,7 @@ class ApiClient:
             "/api/v1/datasets/upload",
             files={"file": (filename, content)},
             params={"sheet": sheet},
+            timeout=UPLOAD_TIMEOUT,
         )
 
     def list_datasets(self, limit=50):

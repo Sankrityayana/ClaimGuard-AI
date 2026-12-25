@@ -179,3 +179,21 @@ def test_the_environment_wins_over_a_secret(monkeypatch):
     monkeypatch.setattr(st, "secrets", {"API_BASE_URL": "https://api.example"}, raising=False)
 
     assert _setting("API_BASE_URL") == "http://localhost:9000"
+
+
+def test_the_upload_gets_a_longer_timeout_than_a_page_load(monkeypatch):
+    # An 18 MB workbook takes ~15s to parse and the free API host may be waking up first.
+    from frontend.api_client import UPLOAD_TIMEOUT, ApiClient
+
+    captured = []
+
+    def fake_request(method, url, **kwargs):
+        captured.append(kwargs)
+        return type("R", (), {"status_code": 200, "headers": {"content-type": "application/json"},
+                              "json": lambda self: {}})()
+
+    monkeypatch.setattr("requests.request", fake_request)
+    ApiClient(BASE, "t").upload_dataset("a.xlsx", b"x")
+
+    assert captured[0]["timeout"] == UPLOAD_TIMEOUT
+    assert UPLOAD_TIMEOUT > ApiClient(BASE, "t").timeout

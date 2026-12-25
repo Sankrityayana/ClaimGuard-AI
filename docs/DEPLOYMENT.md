@@ -54,7 +54,7 @@ API_TOKEN = "the same token"
 ## 4 — The cold start
 
 Free API hosts sleep. The first request after idle takes about 30 seconds while the service
-wakes, and the UI's client gives up at 30 for reads and 300 for training.
+wakes, and the UI's client gives up at 60 for reads and 300 for upload and training.
 
 So the README says: **first load may take 30 seconds**. A visitor who is not told will
 assume it is broken.
