@@ -465,3 +465,41 @@ def test_an_unknown_field_in_a_request_body_is_refused(client):
     response = client.patch("/api/v1/investigations/1", json={"status": "resolved", "bogus": 1})
 
     assert response.status_code == 422
+
+
+def test_a_re_upload_refills_a_queue_that_was_never_filled(client, engine):
+    # A dataset written by a build before the queue was wired has records and no
+    # investigations; re-uploading the same file must repair it, not answer 409 forever.
+    from sqlalchemy.orm import Session
+
+    from app.database.models import Investigation
+
+    upload(client)
+    with Session(engine) as session:
+        session.query(Investigation).delete()
+        session.commit()
+
+    second = upload(client)
+
+    assert second.status_code == 200
+    with Session(engine) as session:
+        assert session.query(Investigation).count() == 4
+
+
+def test_a_re_upload_replaces_records_that_hold_the_nan_modifier(client, engine):
+    from sqlalchemy.orm import Session
+
+    from app.database.models import Dataset, DenialRecord
+
+    upload(client)
+    with Session(engine) as session:
+        for record in session.query(DenialRecord).all():
+            record.cpt_modifier = "nan"
+        session.commit()
+
+    second = upload(client)
+
+    assert second.status_code == 200
+    with Session(engine) as session:
+        assert session.query(Dataset).count() == 1
+        assert session.query(DenialRecord).filter_by(cpt_modifier="nan").count() == 0

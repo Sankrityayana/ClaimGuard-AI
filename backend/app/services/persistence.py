@@ -74,17 +74,51 @@ def _replace_stale(session, dataset):
     session.flush()
 
 
+def _needs_replace(session, dataset):
+    # Written by a build before the group key existed, or before a blank cell became NULL:
+    # re-uploading the same file repairs the row instead of answering 409 forever.
+    conditions = (DenialRecord.group_hash.is_(None), DenialRecord.cpt_modifier == "nan")
+    for condition in conditions:
+        found = session.scalar(
+            select(func.count())
+            .select_from(DenialRecord)
+            .where(DenialRecord.dataset_id == dataset.id, condition)
+        )
+        if found:
+            return True
+    return False
+
+
+def _queue_missing(session, dataset):
+    # A dataset written before the queue was wired has records and no investigations; the
+    # queue is filled here so a re-upload repairs it rather than answering 409.
+    records = list(
+        session.scalars(
+            select(DenialRecord).where(
+                DenialRecord.dataset_id == dataset.id,
+                ~DenialRecord.id.in_(select(Investigation.denial_record_id)),
+            )
+        )
+    )
+    if not records:
+        return 0
+    config = queue.load_config()
+    for record in records:
+        session.add(queue.new_investigation(record, config))
+    session.commit()
+    return len(records)
+
+
 def store_upload(session, filename, sheet, content, report, summary, eda, denied_rows):
     sha256 = file_hash(content)
     existing = find_by_hash(session, sha256)
     if existing is not None:
-        stale = session.scalar(
-            select(func.count())
-            .select_from(DenialRecord)
-            .where(DenialRecord.dataset_id == existing.id, DenialRecord.group_hash.is_(None))
-        )
-        if stale:
+        if _needs_replace(session, existing):
+            # Raises 409 when predictions exist: a dataset a prediction points at is not
+            # replaced, however stale it is.
             _replace_stale(session, existing)
+        elif _queue_missing(session, existing):
+            return existing
         else:
             raise ApiError(
                 409,

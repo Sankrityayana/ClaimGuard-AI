@@ -74,7 +74,7 @@ Every code raised by the application, with its status. Asserted against the sour
 | 404 | `not_found` | dataset, record, model, prediction, investigation, quality report or evaluation does not exist |
 | 409 | `artifact_missing` | a model version exists but its artifact is not on disk |
 | 409 | `artifact_mismatch` | the artifact on disk does not match the recorded sha256 |
-| 409 | `duplicate_upload` | the same file was uploaded before, or the dataset already has predictions |
+| 409 | `duplicate_upload` | the same file was uploaded before, or the dataset already has predictions. A re-upload of a dataset left incomplete by an older build repairs it and returns 200 |
 | 409 | `missing_group_hash` | records predate the group key, so the split cannot be grouped |
 | 409 | `model_not_approved` | classification asked for a version that is not in `production` |
 | 409 | `no_production_model` | no model is approved yet |
